@@ -85,6 +85,7 @@ namespace SoundPad_Visuals
                 try
                 {
                     var list = SoundlistParser.Parse(File.ReadAllText(path));
+                    SoundpadHotkeyMap.Apply(list, SoundpadHotkeyMap.Parse(SoundpadRegistry.ReadSameHotkeys()));
                     count = list.Count;
                     withKey = list.Count(x => x.HotkeyKey > 0);
                 }

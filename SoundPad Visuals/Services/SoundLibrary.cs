@@ -108,6 +108,9 @@ namespace SoundPad_Visuals.Services
                 result = fromFile;
             }
 
+            // Tastenkürzel neuerer Soundpad-Versionen stehen in der Registry
+            SoundpadHotkeyMap.Apply(result, SoundpadHotkeyMap.Parse(SoundpadRegistry.ReadSameHotkeys()));
+
             ApplyStats(result, Path.Combine(Path.GetDirectoryName(path) ?? string.Empty, "stats.spl"));
 
             if (result.Count == 0)

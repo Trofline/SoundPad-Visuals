@@ -198,3 +198,24 @@ public class MigrationTests
         finally { File.Delete(path); }
     }
 }
+
+public class SoundpadHotkeyMapTests
+{
+    [Fact]
+    public void DecodesRegistryValueFromEliasPc()
+    {
+        // Echter Wert: Sound 7 = Strg+Umschalt+F1, Sound 8 = Alt+Num5
+        var map = SoundpadHotkeyMap.Parse("6:393328|7:65637");
+        var sounds = Enumerable.Range(1, 10).Select(i => new SoundEntry { Index = i, Title = $"s{i}" }).ToList();
+        Assert.Equal(2, SoundpadHotkeyMap.Apply(sounds, map));
+        Assert.Equal("Strg + Umschalt + F1", sounds[6].DisplayHotkey);
+        Assert.Equal("Alt + Num 5", sounds[7].DisplayHotkey);
+        Assert.False(sounds[0].HasHotkey);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(null)]
+    [InlineData("kaputt|1:|:5|x:y")]
+    public void IgnoresGarbage(string? value) => Assert.Empty(SoundpadHotkeyMap.Parse(value));
+}

@@ -41,6 +41,7 @@ namespace SoundPad_Visuals
         private bool _exiting;
         private bool _isLive;
         private string _lastSignature = string.Empty;
+        private string _lastRegistryHotkeys = string.Empty;
         private int _currentPage; // 0 = alle (nur bei alter Numpad-Steuerung relevant)
 
         public MainWindow()
@@ -122,6 +123,7 @@ namespace SoundPad_Visuals
                 _sounds.Clear();
                 foreach (var s in result.Sounds) _sounds.Add(s);
                 _lastSignature = Signature(result.Sounds);
+                _lastRegistryHotkeys = SoundpadRegistry.ReadSameHotkeys();
                 _isLive = result.IsLive;
 
                 ApplySortAndGroup();
@@ -174,7 +176,16 @@ namespace SoundPad_Visuals
 
         private async Task LivePollAsync()
         {
-            if (_loading || _settings.Source != SourceMode.Soundpad || !_settings.UseLiveConnection) return;
+            if (_loading || _settings.Source != SourceMode.Soundpad) return;
+
+            // Tasten in Soundpad geändert? (stehen bei neueren Versionen in der Registry)
+            var reg = SoundpadRegistry.ReadSameHotkeys();
+            if (reg != _lastRegistryHotkeys)
+            {
+                await ReloadAsync(false);
+                return;
+            }
+            if (!_settings.UseLiveConnection) return;
 
             bool running = SoundpadRemote.IsRunning;
             if (running != _isLive)
