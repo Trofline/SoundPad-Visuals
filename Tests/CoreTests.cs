@@ -277,3 +277,16 @@ public class NumpadDefaultsTests
     [Fact]
     public void FreshDefaults() => Assert.Equal("Strg + Num 0", new AppSettings().ToggleOverlay.ToString());
 }
+
+public class NowPlayingTests
+{
+    [Theory]
+    [InlineData(@"Soundpad [C:\Users\x\Documents\SoundPad - Sounds\Listen\Edited.spl] - Eeeee", "Eeeee")]
+    [InlineData(@"Soundpad [C:\Users\x\Documents\SoundPad - Sounds\Listen\Edited.spl]", null)]
+    [InlineData(@"Soundpad [C:\a.spl*] - Gangsta Rap – song - remix", "Gangsta Rap – song - remix")]
+    [InlineData("Soundpad - Huh", "Huh")]
+    [InlineData("Soundpad", null)]
+    [InlineData("Discord", null)]
+    [InlineData(null, null)]
+    public void ParsesTitle(string? title, string? expected) => Assert.Equal(expected, NowPlaying.FromWindowTitle(title));
+}

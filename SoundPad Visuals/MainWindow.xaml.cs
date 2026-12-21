@@ -43,6 +43,9 @@ namespace SoundPad_Visuals
         private bool _isLive;
         private string _lastSignature = string.Empty;
         private string _lastRegistryHotkeys = string.Empty;
+        private readonly SoundpadWindow _spWindow = new();
+        private readonly DispatcherTimer _nowPlayingTimer;
+        private SoundEntry? _playing;
         private int _currentPage; // 0 = alle (nur bei alter Numpad-Steuerung relevant)
 
         public MainWindow()
@@ -55,6 +58,10 @@ namespace SoundPad_Visuals
             // Wenn Soundpad läuft, alle paar Sekunden prüfen, ob sich die Liste geändert hat.
             _liveTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
             _liveTimer.Tick += async (_, _) => await LivePollAsync();
+
+            // Was spielt Soundpad gerade? (steht im Fenstertitel) → grün markieren und hinspringen
+            _nowPlayingTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+            _nowPlayingTimer.Tick += (_, _) => UpdateNowPlaying();
 
             _saveDebounce = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(800) };
             _saveDebounce.Tick += (_, _) => { _saveDebounce.Stop(); SaveSettings(); };
@@ -97,6 +104,7 @@ namespace SoundPad_Visuals
             }
 
             _liveTimer.Start();
+            _nowPlayingTimer.Start();
             _ = ReloadAsync(false);
         }
 
@@ -127,6 +135,7 @@ namespace SoundPad_Visuals
                 var selectedKey = (SoundList.SelectedItem as SoundEntry)?.Key;
 
                 _sounds.Clear();
+                _playing = null;
                 foreach (var s in result.Sounds) _sounds.Add(s);
                 _lastSignature = Signature(result.Sounds);
                 _lastRegistryHotkeys = SoundpadRegistry.ReadSameHotkeys();
@@ -164,6 +173,39 @@ namespace SoundPad_Visuals
                 _loading = false;
                 RefreshButton.IsEnabled = true;
             }
+        }
+
+        private void UpdateNowPlaying()
+        {
+            if (_settings.Source != SourceMode.Soundpad) { SetPlaying(null); return; }
+
+            var name = NowPlaying.FromWindowTitle(_spWindow.ReadTitle());
+            SoundEntry? entry = null;
+            if (name != null)
+            {
+                entry = _sounds.FirstOrDefault(x => string.Equals(x.Title, name, StringComparison.CurrentCultureIgnoreCase))
+                     ?? _sounds.FirstOrDefault(x => string.Equals(Path.GetFileNameWithoutExtension(x.Url), name, StringComparison.CurrentCultureIgnoreCase))
+                     ?? _sounds.FirstOrDefault(x => name.StartsWith(x.Title, StringComparison.CurrentCultureIgnoreCase) && x.Title.Length > 2);
+            }
+            if (entry != _playing) SetPlaying(entry);
+        }
+
+        private void SetPlaying(SoundEntry? entry)
+        {
+            if (_playing != null) _playing.IsPlaying = false;
+            _playing = entry;
+            if (entry == null) return;
+
+            entry.IsPlaying = true;
+
+            // Auf der passenden Seite anzeigen
+            if (_currentPage > 0)
+            {
+                int page = (entry.Index - 1) / Math.Max(1, _settings.SoundsPerPage) + 1;
+                if (page != _currentPage) { _currentPage = page; RefreshView(); }
+            }
+            if (IsVisible && SoundList.Items.Contains(entry))
+                SoundList.ScrollIntoView(entry);
         }
 
         /// <summary>Beispieldaten für Screenshots im Selbsttest (CI).</summary>
@@ -454,7 +496,7 @@ namespace SoundPad_Visuals
                 s.IsPlaying = true;
                 var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(900) };
                 var target = s;
-                t.Tick += (_, _) => { t.Stop(); target.IsPlaying = false; };
+                t.Tick += (_, _) => { t.Stop(); if (_playing != target) target.IsPlaying = false; };
                 t.Start();
             }
             else
@@ -474,7 +516,10 @@ namespace SoundPad_Visuals
             if (!_settings.ClickToPlay) return;
             var item = ItemFromEvent(e.OriginalSource);
             if (item?.DataContext is SoundEntry s)
+            {
+                SoundList.SelectedItem = null; // keine weiße Markierung stehen lassen, grün zeigt die Wiedergabe
                 await PlayAsync(s);
+            }
         }
 
         private void SoundList_PreviewMouseRightButtonDown(object sender, MouseButtonEventArgs e)
@@ -1019,6 +1064,7 @@ namespace SoundPad_Visuals
 
             SaveSettings();
             _liveTimer.Stop();
+            _nowPlayingTimer.Stop();
             foreach (var w in _watchers) w.Dispose();
             _hotkeys?.Dispose();
             if (_tray != null)
