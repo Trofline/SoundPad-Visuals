@@ -34,30 +34,68 @@ namespace SoundPad_Visuals.Services
                 var diag = writeDiagnostics ? new StringBuilder() : null;
                 var result = new Dictionary<int, string>();
 
-                // Zeilen der Soundliste: DataItem (Grid/ListView) oder ListItem
-                var rowCond = new OrCondition(
-                    new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.DataItem),
-                    new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.ListItem));
-                var rows = root.FindAll(TreeScope.Descendants, rowCond);
-
-                foreach (AutomationElement row in rows)
+                // 1) Tabelle über GridPattern lesen (Soundpad nutzt eine Windows-Listenansicht mit Spalten)
+                var gridCond = new PropertyCondition(AutomationElement.IsGridPatternAvailableProperty, true);
+                foreach (AutomationElement grid in root.FindAll(TreeScope.Descendants, gridCond))
                 {
-                    var texts = CellTexts(row);
-                    diag?.AppendLine(string.Join(" | ", texts));
+                    if (!grid.TryGetCurrentPattern(GridPattern.Pattern, out var gp)) continue;
+                    var g = (GridPattern)gp;
+                    int rowsN = g.Current.RowCount, colsN = g.Current.ColumnCount;
+                    var headers = ColumnHeaders(grid, colsN);
+                    diag?.AppendLine($"Grid: {grid.Current.ClassName} {rowsN}x{colsN} Spalten: {string.Join(" | ", headers)}");
+                    if (rowsN == 0 || colsN < 2) continue;
 
-                    // Erste Zahl = Index, Text der wie eine Taste aussieht = Hotkey
-                    int? index = null;
-                    foreach (var t in texts)
-                        if (int.TryParse(t.Trim(), out var n) && n > 0) { index = n; break; }
-                    if (index == null) continue;
+                    int hotCol = headers.FindIndex(h => h.Contains("Hotkey", StringComparison.OrdinalIgnoreCase)
+                                                        || h.Contains("Taste", StringComparison.OrdinalIgnoreCase)
+                                                        || h.Contains("Tastenk", StringComparison.OrdinalIgnoreCase));
+                    int idxCol = headers.FindIndex(h => h.StartsWith("Ind", StringComparison.OrdinalIgnoreCase) || h == "#" || h.StartsWith("Nr", StringComparison.OrdinalIgnoreCase));
+                    if (idxCol < 0) idxCol = 0;
+                    int filledRows = 0;
 
-                    var hk = texts.Skip(1).LastOrDefault(SoundpadHotkeyText.IsHotkey);
-                    result[index.Value] = hk != null ? SoundpadHotkeyText.ToGerman(hk) : string.Empty;
+                    for (int r = 0; r < rowsN; r++)
+                    {
+                        var cells = new List<string>();
+                        for (int c = 0; c < colsN; c++)
+                        {
+                            try { cells.Add(g.GetItem(r, c)?.Current.Name ?? string.Empty); }
+                            catch { cells.Add(string.Empty); }
+                        }
+                        if (r < 40) diag?.AppendLine("  " + string.Join(" | ", cells));
+                        if (cells.Count(c => c.Trim().Length > 0) >= 2) filledRows++;
+
+                        if (!int.TryParse(cells[idxCol].Trim(), out var index)) index = r + 1;
+                        string hk = hotCol >= 0 ? cells[hotCol] : cells.Skip(1).LastOrDefault(SoundpadHotkeyText.IsHotkey) ?? string.Empty;
+                        result[index] = SoundpadHotkeyText.IsHotkey(hk) ? SoundpadHotkeyText.ToGerman(hk) : string.Empty;
+                    }
+
+                    // Nur verwenden, wenn die Tabelle wirklich Spalteninhalte liefert
+                    bool hasCells = (hotCol >= 0 && filledRows >= rowsN / 2) || result.Values.Any(v => v.Length > 0);
+                    if (!hasCells) result.Clear();
+                    if (result.Count > 0) break;
+                }
+
+                // 2) Diagnose: wie sieht eine Zeile in der rohen Baumansicht aus?
+                if (diag != null)
+                {
+                    var rowCond = new OrCondition(
+                        new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.DataItem),
+                        new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.ListItem));
+                    var first = root.FindFirst(TreeScope.Descendants, rowCond);
+                    if (first != null)
+                    {
+                        diag.AppendLine($"Erste Zeile: '{first.Current.Name}' Klasse={first.Current.ClassName} Patterns={string.Join(",", first.GetSupportedPatterns().Select(p => p.ProgrammaticName))}");
+                        var walker = TreeWalker.RawViewWalker;
+                        for (var c = walker.GetFirstChild(first); c != null; c = walker.GetNextSibling(c))
+                            diag.AppendLine($"  Kind: {c.Current.ControlType.ProgrammaticName} '{c.Current.Name}'");
+                    }
+                    var parent = first != null ? TreeWalker.RawViewWalker.GetParent(first) : null;
+                    if (parent != null)
+                        diag.AppendLine($"Liste: Klasse={parent.Current.ClassName} Patterns={string.Join(",", parent.GetSupportedPatterns().Select(p => p.ProgrammaticName))}");
                 }
 
                 if (diag != null)
                 {
-                    diag.Insert(0, $"Soundpad-Fenster: {Title(hwnd)}  Zeilen: {rows.Count}\n");
+                    diag.Insert(0, $"Soundpad-Fenster: {Title(hwnd)}  Gefunden: {result.Count}\n");
                     Directory.CreateDirectory(AppSettings.DataDir);
                     File.WriteAllText(Path.Combine(AppSettings.DataDir, "soundpad-window.txt"), diag.ToString());
                 }
@@ -72,6 +110,26 @@ namespace SoundPad_Visuals.Services
                 }
                 return null;
             }
+        }
+
+        private static List<string> ColumnHeaders(AutomationElement grid, int cols)
+        {
+            var names = new List<string>();
+            try
+            {
+                if (grid.TryGetCurrentPattern(TablePattern.Pattern, out var tp))
+                    names.AddRange(((TablePattern)tp).Current.GetColumnHeaders().Select(h => h.Current.Name ?? string.Empty));
+            }
+            catch { }
+            if (names.Count == 0)
+            {
+                var header = grid.FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Header));
+                if (header != null)
+                    foreach (AutomationElement h in header.FindAll(TreeScope.Children, Condition.TrueCondition))
+                        names.Add(h.Current.Name ?? string.Empty);
+            }
+            while (names.Count < cols) names.Add(string.Empty);
+            return names;
         }
 
         private static List<string> CellTexts(AutomationElement row)

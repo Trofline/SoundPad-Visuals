@@ -142,9 +142,7 @@
                 </Grid.ColumnDefinitions>
 
                 <StackPanel x:Name="TitlePanel" Orientation="Horizontal" VerticalAlignment="Center" Background="Transparent">
-                    <Image Source="pack://application:,,,/Assets/logo.png" Width="16" Height="16" VerticalAlignment="Center"
-                           RenderOptions.BitmapScalingMode="HighQuality"/>
-                    <TextBlock Text="Sound Overlay" Margin="7,0,0,0" Foreground="{StaticResource SubTextBrush}" FontSize="11.5"
+                    <TextBlock Text="Sound Overlay" Margin="0,0,0,0" Foreground="{StaticResource SubTextBrush}" FontSize="11.5"
                                FontWeight="SemiBold" VerticalAlignment="Center"/>
                     <Ellipse x:Name="StatusDot" Width="6" Height="6" Margin="7,1,0,0" Fill="{StaticResource MutedTextBrush}" VerticalAlignment="Center"/>
                     <Border x:Name="PageBadge" Margin="8,0,0,0" CornerRadius="5" Padding="6,1" Background="{StaticResource AccentSoftBrush}"
