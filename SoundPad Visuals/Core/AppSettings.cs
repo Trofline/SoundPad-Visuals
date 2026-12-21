@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
@@ -32,6 +32,12 @@ namespace SoundPad_Visuals.Core
         public bool FolderRecursive { get; set; } = true;
         /// <summary>Wenn Soundpad läuft, die Liste live über die Remote-Schnittstelle holen.</summary>
         public bool UseLiveConnection { get; set; } = true;
+        /// <summary>Beim Aktualisieren Soundpad neu starten, damit frisch gesetzte Soundpad-Tasten gelesen werden können.</summary>
+        public bool RestartSoundpadOnRefresh { get; set; }
+        /// <summary>Zuletzt gesehener Pfad zu Soundpad.exe (zum Neustarten).</summary>
+        public string SoundpadExePath { get; set; } = string.Empty;
+        /// <summary>Sanfte Ein-/Ausblend- und Seitenwechsel-Animationen.</summary>
+        public bool Animations { get; set; } = true;
 
         public double Left { get; set; } = double.NaN;
         public double Top { get; set; } = double.NaN;

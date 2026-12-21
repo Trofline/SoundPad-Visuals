@@ -44,7 +44,8 @@ namespace SoundPad_Visuals
         private string _lastSignature = string.Empty;
         private string _lastRegistryHotkeys = string.Empty;
         private readonly SoundpadWindow _spWindow = new();
-        private readonly DispatcherTimer _nowPlayingTimer;
+        private double _maxKeyTextWidth;
+        private bool _hiding;
         private SoundEntry? _playing;
         private int _currentPage; // 0 = alle (nur bei alter Numpad-Steuerung relevant)
 
@@ -55,13 +56,13 @@ namespace SoundPad_Visuals
             _reloadDebounce = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(700) };
             _reloadDebounce.Tick += async (_, _) => { _reloadDebounce.Stop(); await ReloadAsync(false); };
 
-            // Wenn Soundpad läuft, alle paar Sekunden prüfen, ob sich die Liste geändert hat.
-            _liveTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+            // Solange das Overlay sichtbar ist, alle paar Sekunden prüfen, ob sich in Soundpad etwas geändert hat.
+            // Ausgeblendet läuft dieser Timer gar nicht (spart CPU beim Zocken).
+            _liveTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(4) };
             _liveTimer.Tick += async (_, _) => await LivePollAsync();
 
-            // Was spielt Soundpad gerade? (steht im Fenstertitel) → grün markieren und hinspringen
-            _nowPlayingTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
-            _nowPlayingTimer.Tick += (_, _) => UpdateNowPlaying();
+            // Was spielt Soundpad gerade? Steht im Fenstertitel – Windows meldet Änderungen selbst, kein Dauer-Abfragen.
+            _spWindow.TitleChanged += () => { if (IsVisible) UpdateNowPlaying(); };
 
             _saveDebounce = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(800) };
             _saveDebounce.Tick += (_, _) => { _saveDebounce.Stop(); SaveSettings(); };
@@ -70,9 +71,20 @@ namespace SoundPad_Visuals
             IsVisibleChanged += (_, _) =>
             {
                 RegisterNumpad();
-                if (!IsVisible) SaveSettings();
+                if (IsVisible)
+                {
+                    _liveTimer.Start();
+                    _ = LivePollAsync();
+                    UpdateNowPlaying();
+                }
+                else
+                {
+                    _liveTimer.Stop();
+                    SaveSettings();
+                    TrimMemory();
+                }
             };
-            SizeChanged += (_, _) => QueueSave();
+            SizeChanged += (_, _) => { QueueSave(); ApplyKeyColumnWidth(); };
             PreviewKeyDown += Window_PreviewKeyDown;
             PreviewTextInput += Window_PreviewTextInput;
         }
@@ -103,9 +115,8 @@ namespace SoundPad_Visuals
                 SetupHotkeys();
             }
 
-            _liveTimer.Start();
-            _nowPlayingTimer.Start();
-            _ = ReloadAsync(false);
+            if (IsVisible) _liveTimer.Start();
+            _ = ReloadAsync(false).ContinueWith(_ => Dispatcher.BeginInvoke(TrimMemory, DispatcherPriority.ApplicationIdle));
         }
 
         protected override void OnSourceInitialized(EventArgs e)
@@ -140,6 +151,8 @@ namespace SoundPad_Visuals
                 _lastSignature = Signature(result.Sounds);
                 _lastRegistryHotkeys = SoundpadRegistry.ReadSameHotkeys();
                 _isLive = result.IsLive;
+                _spWindow.EnsureHook();
+                RememberSoundpadPath();
 
                 ApplySortAndGroup();
                 UpdateKeyColumn();
@@ -175,6 +188,41 @@ namespace SoundPad_Visuals
             }
         }
 
+        private void RememberSoundpadPath()
+        {
+            var p = SoundpadProcess.Current;
+            if (p == null) return;
+            var path = SoundpadProcess.ExePath(p);
+            if (!string.IsNullOrEmpty(path) && path != _settings.SoundpadExePath)
+            {
+                _settings.SoundpadExePath = path;
+                QueueSave();
+            }
+        }
+
+        /// <summary>Aktualisieren-Knopf / F5: optional Soundpad neu starten (dann sind neue Soundpad-Tasten lesbar), dann neu laden.</summary>
+        private async Task RefreshAsync()
+        {
+            if (_settings.RestartSoundpadOnRefresh && _settings.Source == SourceMode.Soundpad && !_loading)
+            {
+                RefreshButton.IsEnabled = false;
+                SetStatus("Soundpad wird neu gestartet …", "MutedTextBrush");
+                ShowToast("Soundpad wird neu gestartet …", 2500);
+                var r = await SoundpadProcess.RestartAsync(_settings.SoundpadExePath);
+                RefreshButton.IsEnabled = true;
+                switch (r)
+                {
+                    case SoundpadProcess.RestartResult.WouldNotClose:
+                        ShowToast("Soundpad ließ sich nicht schließen (offener Dialog?)", 3500); break;
+                    case SoundpadProcess.RestartResult.NotFound:
+                        ShowToast("Soundpad nicht gefunden – bitte einmal selbst starten", 3500); break;
+                    case SoundpadProcess.RestartResult.StartFailed:
+                        ShowToast("Soundpad konnte nicht gestartet werden", 3500); break;
+                }
+            }
+            await ReloadAsync(true);
+        }
+
         private void UpdateNowPlaying()
         {
             if (_settings.Source != SourceMode.Soundpad) { SetPlaying(null); return; }
@@ -202,7 +250,13 @@ namespace SoundPad_Visuals
             if (_currentPage > 0)
             {
                 int page = (entry.Index - 1) / Math.Max(1, _settings.SoundsPerPage) + 1;
-                if (page != _currentPage) { _currentPage = page; RefreshView(); }
+                if (page != _currentPage)
+                {
+                    int dir = page > _currentPage ? 1 : -1;
+                    _currentPage = page;
+                    RefreshView();
+                    AnimatePageChange(dir);
+                }
             }
             if (IsVisible && SoundList.Items.Contains(entry))
                 SoundList.ScrollIntoView(entry);
@@ -226,7 +280,8 @@ namespace SoundPad_Visuals
 
         private async Task LivePollAsync()
         {
-            if (_loading || _settings.Source != SourceMode.Soundpad) return;
+            if (_loading || !IsVisible || _settings.Source != SourceMode.Soundpad) return;
+            _spWindow.EnsureHook();
 
             // Tasten in Soundpad geändert? (stehen bei neueren Versionen in der Registry)
             var reg = SoundpadRegistry.ReadSameHotkeys();
@@ -244,7 +299,7 @@ namespace SoundPad_Visuals
                 await ReloadAsync(false);
                 return;
             }
-            if (!running || !IsVisible) return;
+            if (!running) return;
 
             var xml = await SoundpadRemote.GetSoundlistAsync();
             if (xml == null) return;
@@ -406,13 +461,24 @@ namespace SoundPad_Visuals
             {
                 if (!s.HasHotkey) continue;
                 var ft = new FormattedText(s.DisplayHotkey, System.Globalization.CultureInfo.CurrentCulture,
-                    FlowDirection.LeftToRight, face, 11 * _settings.FontSize / 13.0, Brushes.White, dpi);
+                    FlowDirection.LeftToRight, face, 11, Brushes.White, dpi);
                 max = Math.Max(max, ft.WidthIncludingTrailingWhitespace);
             }
-            // Padding der Tastenkappe (7+7) + Rahmen + Abstand zum Namen
-            // Kappe (Padding 7+7, Rahmen) + Abstand zum Namen; ohne Tasten fällt die Spalte weg
-            double width = max > 0 ? Math.Min(max + 16 + 10 + 2, Math.Max(90, ActualWidth * 0.5)) : 0;
-            Resources["KeyColumnWidth"] = new GridLength(Math.Ceiling(width));
+            _maxKeyTextWidth = max;
+            ApplyKeyColumnWidth();
+        }
+
+        /// <summary>
+        /// Spalte so breit wie die längste Taste, höchstens gut die Hälfte des Fensters.
+        /// Passt eine Taste dann nicht ganz rein, wird ihre Schrift etwas kleiner (Viewbox) – abgeschnitten wird nichts.
+        /// </summary>
+        private void ApplyKeyColumnWidth()
+        {
+            if (_maxKeyTextWidth <= 0) { Resources["KeyColumnWidth"] = new GridLength(0); return; }
+            // Kappe (Padding 7+7, Rahmen 1+1) + Abstand zum Namen (10) + etwas Luft
+            double wanted = _maxKeyTextWidth + 16 + 10 + 2;
+            double cap = Math.Max(100, (ActualWidth > 0 ? ActualWidth : Width) * 0.55);
+            Resources["KeyColumnWidth"] = new GridLength(Math.Ceiling(Math.Min(wanted, cap)));
         }
 
         private void RefreshView()
@@ -704,7 +770,7 @@ namespace SoundPad_Visuals
         {
             if (e.Key == Key.F5)
             {
-                await ReloadAsync(true);
+                await RefreshAsync();
                 e.Handled = true;
             }
             else if (e.Key == Key.Escape)
@@ -762,7 +828,7 @@ namespace SoundPad_Visuals
             return null;
         }
 
-        private async void Refresh_Click(object sender, RoutedEventArgs e) => await ReloadAsync(true);
+        private async void Refresh_Click(object sender, RoutedEventArgs e) => await RefreshAsync();
 
         private void Lock_Click(object sender, RoutedEventArgs e)
         {
@@ -785,18 +851,132 @@ namespace SoundPad_Visuals
 
         public void ShowOverlay()
         {
+            bool wasHidden = !IsVisible || _hiding;
+            _hiding = false;
+            if (wasHidden) PrepareShowAnimation();
             if (!IsVisible) Show();
             if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
             Topmost = false;
             Topmost = _settings.Topmost; // nach vorne holen
+            if (wasHidden) RunShowAnimation();
         }
 
-        public void HideOverlay() => Hide();
+        public void HideOverlay()
+        {
+            if (!IsVisible || _hiding) return;
+            if (!_settings.Animations) { Hide(); return; }
+
+            // Kurz ausblenden und leicht nach oben gleiten, dann wirklich verstecken
+            _hiding = true;
+            var ease = new CubicEase { EasingMode = EasingMode.EaseIn };
+            var fade = Anim(0, 130, ease);
+            fade.Completed += (_, _) =>
+            {
+                if (!_hiding) return; // inzwischen wieder eingeblendet
+                _hiding = false;
+                Hide();
+                ResetRootTransform();
+            };
+            Root.BeginAnimation(OpacityProperty, fade);
+            RootShift.BeginAnimation(TranslateTransform.YProperty, Anim(-6, 130, ease));
+            RootScale.BeginAnimation(ScaleTransform.ScaleXProperty, Anim(0.98, 130, ease));
+            RootScale.BeginAnimation(ScaleTransform.ScaleYProperty, Anim(0.98, 130, ease));
+        }
 
         public void ToggleOverlay()
         {
-            if (IsVisible) HideOverlay();
+            if (IsVisible && !_hiding) HideOverlay();
             else ShowOverlay();
+        }
+
+        private void PrepareShowAnimation()
+        {
+            if (!_settings.Animations) { ResetRootTransform(); return; }
+            Root.BeginAnimation(OpacityProperty, null);
+            Root.Opacity = 0;
+        }
+
+        private void RunShowAnimation()
+        {
+            if (!_settings.Animations) return;
+            var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+            Root.BeginAnimation(OpacityProperty, Anim(1, 180, ease, 0));
+            RootShift.BeginAnimation(TranslateTransform.YProperty, Anim(0, 220, ease, -8));
+            RootScale.BeginAnimation(ScaleTransform.ScaleXProperty, Anim(1, 220, ease, 0.97));
+            RootScale.BeginAnimation(ScaleTransform.ScaleYProperty, Anim(1, 220, ease, 0.97));
+            FlashPageBadge();
+        }
+
+        private void ResetRootTransform()
+        {
+            Root.BeginAnimation(OpacityProperty, null);
+            RootShift.BeginAnimation(TranslateTransform.YProperty, null);
+            RootScale.BeginAnimation(ScaleTransform.ScaleXProperty, null);
+            RootScale.BeginAnimation(ScaleTransform.ScaleYProperty, null);
+            Root.Opacity = 1;
+            RootShift.Y = 0;
+            RootScale.ScaleX = RootScale.ScaleY = 1;
+        }
+
+        private static DoubleAnimation Anim(double to, int ms, IEasingFunction? ease = null, double? from = null)
+        {
+            var a = new DoubleAnimation { To = to, Duration = TimeSpan.FromMilliseconds(ms), EasingFunction = ease };
+            if (from.HasValue) a.From = from.Value;
+            return a;
+        }
+
+        /// <summary>Liste gleitet beim Seitenwechsel kurz von der Seite herein.</summary>
+        private void AnimatePageChange(int direction)
+        {
+            FlashPageBadge();
+            if (!_settings.Animations || !IsVisible) return;
+            var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+            ListShift.BeginAnimation(TranslateTransform.XProperty, Anim(0, 200, ease, 16 * direction));
+            ListHost.BeginAnimation(OpacityProperty, Anim(1, 200, ease, 0.2));
+        }
+
+        /// <summary>Seitenanzeige kurz zeigen und nach 3 Sekunden langsam ausblenden.</summary>
+        private void FlashPageBadge()
+        {
+            if (_currentPage <= 0) { PageBadge.BeginAnimation(OpacityProperty, null); PageBadge.Opacity = 0; return; }
+            if (!_settings.Animations)
+            {
+                PageBadge.BeginAnimation(OpacityProperty, null);
+                PageBadge.Opacity = 1;
+                return;
+            }
+            var a = new DoubleAnimationUsingKeyFrames();
+            a.KeyFrames.Add(new EasingDoubleKeyFrame(1, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(150))));
+            a.KeyFrames.Add(new EasingDoubleKeyFrame(1, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(3150))));
+            a.KeyFrames.Add(new EasingDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(3900)), new SineEase()));
+            PageBadge.BeginAnimation(OpacityProperty, a);
+        }
+
+        protected override void OnMouseEnter(MouseEventArgs e)
+        {
+            base.OnMouseEnter(e);
+            FlashPageBadge(); // beim Drüberfahren sieht man kurz wieder die Seite
+        }
+
+        // ================================================================
+        // Speicher sparen
+        // ================================================================
+
+        [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+        private static extern bool SetProcessWorkingSetSize(IntPtr proc, IntPtr min, IntPtr max);
+
+        /// <summary>
+        /// Nach dem Laden und beim Ausblenden ungenutzten Speicher an Windows zurückgeben,
+        /// damit Spiele den RAM bekommen. Kostet nichts, solange das Overlay nicht gebraucht wird.
+        /// </summary>
+        private static void TrimMemory()
+        {
+            try
+            {
+                GC.Collect(2, GCCollectionMode.Optimized, false, true);
+                SetProcessWorkingSetSize(Process.GetCurrentProcess().Handle, (IntPtr)(-1), (IntPtr)(-1));
+            }
+            catch { }
         }
 
         private void OpenSettings()
@@ -966,10 +1146,12 @@ namespace SoundPad_Visuals
                 ShowToast(PageCount <= 1 ? "Es gibt nur eine Seite" : $"Es gibt nur {PageCount} Seiten");
                 return;
             }
+            int old = _currentPage;
             _currentPage = _currentPage == n ? 0 : n;
             if (SearchBox.Text.Length > 0) SearchBox.Clear();
             SearchRow.Visibility = Visibility.Collapsed;
             RefreshView();
+            AnimatePageChange(_currentPage == 0 || _currentPage < old ? -1 : 1);
             if (SoundList.Items.Count > 0) SoundList.ScrollIntoView(SoundList.Items[0]);
         }
 
@@ -998,7 +1180,7 @@ namespace SoundPad_Visuals
 
             var menu = new System.Windows.Forms.ContextMenuStrip();
             menu.Items.Add("Anzeigen / Ausblenden", null, (_, _) => Dispatcher.Invoke(ToggleOverlay));
-            menu.Items.Add("Neu laden", null, (_, _) => Dispatcher.Invoke(() => _ = ReloadAsync(true)));
+            menu.Items.Add("Neu laden", null, (_, _) => Dispatcher.Invoke(() => _ = RefreshAsync()));
             menu.Items.Add("Einstellungen …", null, (_, _) => Dispatcher.Invoke(OpenSettings));
             menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
             menu.Items.Add("Beenden", null, (_, _) => Dispatcher.Invoke(ExitApp));
@@ -1040,6 +1222,8 @@ namespace SoundPad_Visuals
             anim.KeyFrames.Add(new EasingDoubleKeyFrame(1, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(150 + ms))));
             anim.KeyFrames.Add(new EasingDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(450 + ms))));
             Toast.BeginAnimation(OpacityProperty, anim);
+            if (_settings.Animations)
+                ToastShift.BeginAnimation(TranslateTransform.YProperty, Anim(0, 220, new CubicEase { EasingMode = EasingMode.EaseOut }, 8));
         }
 
         // ================================================================
@@ -1064,7 +1248,7 @@ namespace SoundPad_Visuals
 
             SaveSettings();
             _liveTimer.Stop();
-            _nowPlayingTimer.Stop();
+            _spWindow.Dispose();
             foreach (var w in _watchers) w.Dispose();
             _hotkeys?.Dispose();
             if (_tray != null)

@@ -18,6 +18,10 @@ namespace SoundPad_Visuals
 
         protected override void OnStartup(StartupEventArgs e)
         {
+            // Animationen mit 40 statt 60 Bildern/s: sieht bei so kurzen Übergängen gleich weich aus, kostet aber weniger.
+            System.Windows.Media.Animation.Timeline.DesiredFrameRateProperty.OverrideMetadata(
+                typeof(System.Windows.Media.Animation.Timeline), new FrameworkPropertyMetadata { DefaultValue = 40 });
+
             if (Array.IndexOf(e.Args, "--selftest") >= 0)
             {
                 RunSelfTest();

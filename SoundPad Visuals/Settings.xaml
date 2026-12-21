@@ -1,4 +1,4 @@
-<Window x:Class="SoundPad_Visuals.SettingsWindow"
+﻿<Window x:Class="SoundPad_Visuals.SettingsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Icon="pack://application:,,,/Assets/app.ico"
@@ -54,6 +54,10 @@
                         </Border>
                         <CheckBox x:Name="LiveBox" Style="{StaticResource Switch}" Margin="0,10,0,0"
                                   Content="Live mit Soundpad verbinden (Klick zum Abspielen, sofortige Updates)"/>
+                        <CheckBox x:Name="RestartSpBox" Style="{StaticResource Switch}" Margin="0,10,0,0"
+                                  Content="Beim Aktualisieren Soundpad neu starten"/>
+                        <TextBlock Style="{StaticResource Hint}" Margin="0,0,50,0" TextWrapping="Wrap"
+                                   Text="Soundpad speichert neue Tasten erst beim Beenden. So erscheinen sie nach einem Klick auf Aktualisieren sofort."/>
                     </StackPanel>
 
                     <StackPanel x:Name="FolderPanel" Margin="0,10,0,0" Visibility="Collapsed">
@@ -108,6 +112,7 @@
                     <CheckBox x:Name="MetaBox" Style="{StaticResource Switch}" Content="Kategorie, Dauer und Abspielzähler anzeigen"/>
                     <CheckBox x:Name="GroupBox" Style="{StaticResource Switch}" Content="Nach Kategorie gruppieren"/>
                     <CheckBox x:Name="TopmostBox" Style="{StaticResource Switch}" Content="Immer im Vordergrund"/>
+                    <CheckBox x:Name="AnimBox" Style="{StaticResource Switch}" Content="Animationen"/>
 
                     <!-- ================= Bedienung ================= -->
                     <TextBlock Text="BEDIENUNG" Style="{StaticResource SectionHeader}"/>

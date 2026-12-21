@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Diagnostics;
 using System.IO;
 using System.IO.Pipes;
@@ -22,8 +22,7 @@ namespace SoundPad_Visuals.Services
         {
             get
             {
-                try { return Process.GetProcessesByName("Soundpad").Length > 0; }
-                catch { return false; }
+                return SoundpadProcess.IsRunning; // gecacht, zählt nicht jedes Mal alle Prozesse auf
             }
         }
 

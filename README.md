@@ -26,6 +26,9 @@ Alte Version: https://github.com/Trofline/SoundPad-Visuals/releases/download/Rel
 - **Globale Tastenkürzel** (frei belegbar): Overlay ein/aus (Standard `Strg + Num 0`), Suchen (`Strg + Alt + F`), Sound stoppen.
 - **Tray-Symbol**, Autostart mit Windows, ausgeblendet starten, Position fixieren, Deckkraft, Schriftgröße, kompakte Ansicht.
 - Merkt sich Größe und Position und holt das Fenster zurück, falls der Monitor fehlt.
+- **Zeigt, was gerade läuft:** Spielt Soundpad einen Sound, leuchtet er im Overlay kurz grün auf, und das Overlay springt auf seine Seite.
+- **Neue Soundpad-Tasten per Klick:** Soundpad speichert Tasten erst beim Beenden. Mit der Einstellung „Beim Aktualisieren Soundpad neu starten“ startet `F5` bzw. der Aktualisieren-Knopf Soundpad kurz neu, danach sind die neuen Tasten da.
+- **Sparsam beim Zocken:** Kein Dauer-Abfragen. Ausgeblendet ruht das Overlay komplett und gibt seinen Arbeitsspeicher an Windows zurück. Animationen sind kurz und lassen sich abschalten.
 
 ## Bedienung
 | Aktion | So geht's |

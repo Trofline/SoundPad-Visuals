@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
@@ -10,10 +10,19 @@
     <UseWindowsForms>true</UseWindowsForms>
     <AssemblyName>SoundOverlay</AssemblyName>
     <Product>Sound Overlay</Product>
-    <Version>2.0.0</Version>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <Version>2.2.0</Version>
+    <!-- Sparsam: kein Hintergrund-GC-Thread, Speicher lieber zurückgeben als horten -->
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <TieredPGO>false</TieredPGO>
   </PropertyGroup>
+
+  <ItemGroup>
+    <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="7" />
+    <RuntimeHostConfigurationOption Include="System.GC.RetainVM" Value="false" />
+  </ItemGroup>
 
   <ItemGroup>
     <!-- WinForms nur für das Tray-Symbol: Namespaces nicht global einbinden, sonst kollidieren sie mit WPF -->

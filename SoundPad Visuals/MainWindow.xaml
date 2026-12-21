@@ -32,9 +32,12 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ListBoxItem">
-                        <Border x:Name="bd" Background="Transparent" CornerRadius="6">
+                        <Grid>
+                            <Border x:Name="bd" Background="Transparent" CornerRadius="6"/>
+                            <!-- Grün, solange der Sound läuft: weich ein- und ausgeblendet -->
+                            <Border x:Name="play" Background="#3834D399" CornerRadius="6" Opacity="0"/>
                             <ContentPresenter/>
-                        </Border>
+                        </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="bd" Property="Background" Value="{StaticResource HoverBrush}"/>
@@ -43,7 +46,20 @@
                                 <Setter TargetName="bd" Property="Background" Value="#1AFFFFFF"/>
                             </Trigger>
                             <DataTrigger Binding="{Binding IsPlaying}" Value="True">
-                                <Setter TargetName="bd" Property="Background" Value="#3334D399"/>
+                                <DataTrigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard Timeline.DesiredFrameRate="40">
+                                            <DoubleAnimation Storyboard.TargetName="play" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.12"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </DataTrigger.EnterActions>
+                                <DataTrigger.ExitActions>
+                                    <BeginStoryboard>
+                                        <Storyboard Timeline.DesiredFrameRate="30">
+                                            <DoubleAnimation Storyboard.TargetName="play" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.45"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </DataTrigger.ExitActions>
                             </DataTrigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -76,10 +92,13 @@
                 </StackPanel>
 
                 <!-- Taste: rechte Spalte, alle Tasten starten auf derselben Linie -->
+                <!-- Ist die Taste zu lang, wird sie etwas kleiner statt abgeschnitten -->
                 <Border x:Name="cap" Grid.Column="1" Style="{StaticResource KeyCap}" Margin="10,0,0,0"
                         HorizontalAlignment="Left" VerticalAlignment="Center"
                         Visibility="{Binding HasHotkey, Converter={StaticResource BoolToVis}}">
-                    <TextBlock Text="{Binding DisplayHotkey}" FontSize="11" Foreground="{StaticResource TextBrush}" TextTrimming="CharacterEllipsis"/>
+                    <Viewbox StretchDirection="DownOnly" Stretch="Uniform" HorizontalAlignment="Left">
+                        <TextBlock Text="{Binding DisplayHotkey}" FontSize="11" Foreground="{StaticResource TextBrush}"/>
+                    </Viewbox>
                 </Border>
             </Grid>
             <DataTemplate.Triggers>
@@ -116,11 +135,15 @@
         </ContextMenu>
     </Window.Resources>
 
-    <Border x:Name="Root" Margin="10" CornerRadius="12" BorderBrush="#18FFFFFF" BorderThickness="1"
-            Background="#D916161D">
-        <Border.Effect>
-            <DropShadowEffect BlurRadius="18" ShadowDepth="1" Opacity="0.35" Color="Black"/>
-        </Border.Effect>
+    <!-- Kein Schatten-Effekt: der würde bei jedem Neuzeichnen das ganze Fenster nochmal rendern (GPU/CPU) -->
+    <Border x:Name="Root" Margin="10" CornerRadius="12" BorderBrush="#1FFFFFFF" BorderThickness="1"
+            Background="#D916161D" RenderTransformOrigin="0.5,0">
+        <Border.RenderTransform>
+            <TransformGroup>
+                <ScaleTransform x:Name="RootScale"/>
+                <TranslateTransform x:Name="RootShift"/>
+            </TransformGroup>
+        </Border.RenderTransform>
 
         <Grid>
             <Grid.RowDefinitions>
@@ -141,9 +164,10 @@
                     <TextBlock Text="Sound Overlay" Margin="0,0,0,0" Foreground="{StaticResource SubTextBrush}" FontSize="11.5"
                                FontWeight="SemiBold" VerticalAlignment="Center"/>
                     <Ellipse x:Name="StatusDot" Width="6" Height="6" Margin="7,1,0,0" Fill="{StaticResource MutedTextBrush}" VerticalAlignment="Center"/>
-                    <Border x:Name="PageBadge" Margin="8,0,0,0" CornerRadius="5" Padding="6,1" Background="{StaticResource AccentSoftBrush}"
-                            VerticalAlignment="Center" Visibility="{Binding Visibility, ElementName=PageText}">
-                        <TextBlock x:Name="PageText" Foreground="{StaticResource TextBrush}" FontSize="10.5" Visibility="Collapsed"/>
+                    <!-- Seitenanzeige: dezent, blendet nach ein paar Sekunden von selbst aus -->
+                    <Border x:Name="PageBadge" Margin="8,0,0,0" CornerRadius="5" Padding="6,1" Background="#0FFFFFFF"
+                            VerticalAlignment="Center" Opacity="0" Visibility="{Binding Visibility, ElementName=PageText}">
+                        <TextBlock x:Name="PageText" Foreground="{StaticResource MutedTextBrush}" FontSize="10.5" Visibility="Collapsed"/>
                     </Border>
                     <TextBlock x:Name="StatusText" Visibility="Collapsed"/>
                 </StackPanel>
@@ -173,7 +197,10 @@
             </Grid>
 
             <!-- ============ Soundliste ============ -->
-            <Grid Grid.Row="2" Margin="6,0,4,8">
+            <Grid x:Name="ListHost" Grid.Row="2" Margin="6,0,4,8">
+                <Grid.RenderTransform>
+                    <TranslateTransform x:Name="ListShift"/>
+                </Grid.RenderTransform>
                 <ListBox x:Name="SoundList"
                          Background="Transparent" BorderThickness="0"
                          ItemContainerStyle="{StaticResource SoundItem}"
@@ -217,6 +244,9 @@
             <Border x:Name="Toast" Grid.Row="2" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,12"
                     Background="{StaticResource Surface3Brush}" BorderBrush="{StaticResource StrokeBrush}" BorderThickness="1"
                     CornerRadius="8" Padding="10,5" Opacity="0" IsHitTestVisible="False">
+                <Border.RenderTransform>
+                    <TranslateTransform x:Name="ToastShift"/>
+                </Border.RenderTransform>
                 <TextBlock x:Name="ToastText" Foreground="{StaticResource TextBrush}" FontSize="11.5"/>
             </Border>
         </Grid>
@@ -226,14 +256,14 @@
     <Window.Triggers>
         <EventTrigger RoutedEvent="Mouse.MouseEnter">
             <BeginStoryboard>
-                <Storyboard>
+                <Storyboard Timeline.DesiredFrameRate="30">
                     <DoubleAnimation Storyboard.TargetName="HeaderButtons" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.15"/>
                 </Storyboard>
             </BeginStoryboard>
         </EventTrigger>
         <EventTrigger RoutedEvent="Mouse.MouseLeave">
             <BeginStoryboard>
-                <Storyboard>
+                <Storyboard Timeline.DesiredFrameRate="30">
                     <DoubleAnimation Storyboard.TargetName="HeaderButtons" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.3"/>
                 </Storyboard>
             </BeginStoryboard>

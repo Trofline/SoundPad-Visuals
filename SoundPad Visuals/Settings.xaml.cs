@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -43,6 +43,8 @@ namespace SoundPad_Visuals
             var s = Settings;
             SourceBox.SelectedIndex = s.Source == SourceMode.Folder ? 1 : 0;
             LiveBox.IsChecked = s.UseLiveConnection;
+            RestartSpBox.IsChecked = s.RestartSoundpadOnRefresh;
+            AnimBox.IsChecked = s.Animations;
             RecursiveBox.IsChecked = s.FolderRecursive;
 
             OpacitySlider.Value = s.Opacity;
@@ -178,6 +180,8 @@ namespace SoundPad_Visuals
             var s = Settings;
             s.Source = SourceBox.SelectedIndex == 1 ? SourceMode.Folder : SourceMode.Soundpad;
             s.UseLiveConnection = LiveBox.IsChecked == true;
+            s.RestartSoundpadOnRefresh = RestartSpBox.IsChecked == true;
+            s.Animations = AnimBox.IsChecked == true;
             s.FolderRecursive = RecursiveBox.IsChecked == true;
 
             s.Opacity = OpacitySlider.Value;
