@@ -202,7 +202,7 @@ public class MigrationTests
 public class SoundpadHotkeyMapTests
 {
     [Fact]
-    public void DecodesRegistryValueFromEliasPc()
+    public void DecodesRealRegistryValue()
     {
         // Echter Wert: Sound 7 = Strg+Umschalt+F1, Sound 8 = Alt+Num5
         var map = SoundpadHotkeyMap.Parse("6:393328|7:65637");

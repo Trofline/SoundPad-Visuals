@@ -42,3 +42,10 @@ dotnet test Tests/SoundOverlay.Tests.csproj
 dotnet publish "SoundPad Visuals/SoundPad Visuals.csproj" -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true
 ```
 Benötigt das .NET 10 SDK. Einstellungen liegen in `%AppData%\SoundOverlay\settings.json`.
+
+## Hinweis
+Sound Overlay ist ein unabhängiges Fan-Tool und steht in keiner Verbindung zu Leppsoft oder Soundpad.
+Es liest nur Soundpads Liste und Einstellungen und nutzt die offizielle Remote-Schnittstelle, es verändert nichts an Soundpad.
+
+## Lizenz
+[MIT](LICENSE): frei nutzbar, veränderbar und weitergebbar, solange der Lizenzhinweis erhalten bleibt. Ohne Gewährleistung.
