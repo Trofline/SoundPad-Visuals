@@ -173,7 +173,7 @@ public class CloneTests
         c.CustomLabels["b"] = "y";
         c.ToggleOverlay.Key = 0x70;
         Assert.False(s.CustomLabels.ContainsKey("b"));
-        Assert.Equal(0x53, s.ToggleOverlay.Key);
+        Assert.Equal(0x60, s.ToggleOverlay.Key);
         Assert.True(double.IsNaN(c.Left));
         Assert.Equal("x", c.CustomLabels["A"]);
     }
@@ -252,4 +252,28 @@ public class OverlayHotkeyTests
         }
         finally { File.Delete(path); }
     }
+}
+
+public class NumpadDefaultsTests
+{
+    [Fact]
+    public void OldDefaultToggleIsMigratedToCtrlNum0()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"so-{Guid.NewGuid()}.json");
+        try
+        {
+            File.WriteAllText(path, """{ "SettingsVersion": 2, "ToggleOverlay": { "Modifiers": 3, "Key": 83 }, "LegacyNumpadControl": false }""");
+            var s = AppSettings.Load(path);
+            Assert.Equal("Strg + Num 0", s.ToggleOverlay.ToString());
+            Assert.True(s.LegacyNumpadControl);
+
+            // Eigene Wahl bleibt erhalten
+            File.WriteAllText(path, """{ "SettingsVersion": 2, "ToggleOverlay": { "Modifiers": 0, "Key": 120 } }""");
+            Assert.Equal("F9", AppSettings.Load(path).ToggleOverlay.ToString());
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public void FreshDefaults() => Assert.Equal("Strg + Num 0", new AppSettings().ToggleOverlay.ToString());
 }

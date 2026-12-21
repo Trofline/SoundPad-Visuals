@@ -52,11 +52,11 @@ namespace SoundPad_Visuals.Core
         public bool StartHidden { get; set; }
         public bool ShowTrayIcon { get; set; } = true;
 
-        public HotkeySetting ToggleOverlay { get; set; } = new(KeyNames.ModControl | KeyNames.ModAlt, 0x53); // Strg+Alt+S
+        public HotkeySetting ToggleOverlay { get; set; } = new(KeyNames.ModControl, 0x60); // Strg+Num 0
         public HotkeySetting FocusSearch { get; set; } = new(KeyNames.ModControl | KeyNames.ModAlt, 0x46);   // Strg+Alt+F
         public HotkeySetting StopSound { get; set; } = new();
-        /// <summary>Alte Steuerung: Num 0 = ausblenden, F9 = einblenden, Num 1-9 = Seite. Standardmäßig aus, weil sie den Ziffernblock global blockiert.</summary>
-        public bool LegacyNumpadControl { get; set; }
+        /// <summary>Ziffernblock-Steuerung, nur solange das Overlay sichtbar ist: Num 0 = ausblenden, Num 1–9 = Seite.</summary>
+        public bool LegacyNumpadControl { get; set; } = true;
         public int SoundsPerPage { get; set; } = 10;
 
         public Dictionary<string, string> CustomLabels { get; set; } = new(StringComparer.OrdinalIgnoreCase);
@@ -66,7 +66,7 @@ namespace SoundPad_Visuals.Core
         public bool LegacyImported { get; set; }
         /// <summary>Version des Einstellungsformats, um neue Standardwerte einmalig zu übernehmen.</summary>
         public int SettingsVersion { get; set; } = CurrentVersion;
-        public const int CurrentVersion = 2;
+        public const int CurrentVersion = 3;
 
         // ---------- Laden / Speichern ----------
 
@@ -136,7 +136,14 @@ namespace SoundPad_Visuals.Core
                 Height = 440;
                 Opacity = 0.85;
                 Sort = SortMode.Soundpad;
-                SettingsVersion = 2;
+            }
+            if (SettingsVersion < 3)
+            {
+                // v3: Ziffernblock-Steuerung als Standard, Strg+Num 0 blendet ein
+                if (ToggleOverlay == null || (ToggleOverlay.Modifiers == (KeyNames.ModControl | KeyNames.ModAlt) && ToggleOverlay.Key == 0x53))
+                    ToggleOverlay = new HotkeySetting(KeyNames.ModControl, 0x60);
+                LegacyNumpadControl = true;
+                SettingsVersion = 3;
             }
             ToggleOverlay ??= new();
             FocusSearch ??= new();

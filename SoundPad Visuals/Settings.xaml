@@ -140,9 +140,9 @@
                                Text="Feld anklicken und Kombination drücken, Entf löscht. Nimm Tasten, die du nicht schon in Soundpad nutzt."/>
 
                     <CheckBox x:Name="LegacyBox" Style="{StaticResource Switch}" Margin="0,12,0,0"
-                              Content="Alte Ziffernblock-Steuerung (Num 0 = ein/aus, Num 1–9 = Seite)"/>
+                              Content="Ziffernblock-Steuerung, solange das Overlay sichtbar ist"/>
                     <TextBlock Style="{StaticResource Hint}"
-                               Text="Achtung: Blockiert den Ziffernblock in allen Programmen, solange das Overlay läuft."/>
+                               Text="Num 0 blendet aus, Num 1–9 springt zur Seite (nochmal drücken = alle). Ausgeblendet funktioniert der Ziffernblock ganz normal."/>
                     <Grid Margin="0,8,0,0">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="150"/>

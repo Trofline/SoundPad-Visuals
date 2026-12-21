@@ -60,6 +60,11 @@ namespace SoundPad_Visuals
             _saveDebounce.Tick += (_, _) => { _saveDebounce.Stop(); SaveSettings(); };
 
             LocationChanged += (_, _) => QueueSave();
+            IsVisibleChanged += (_, _) =>
+            {
+                RegisterNumpad();
+                if (!IsVisible) SaveSettings();
+            };
             SizeChanged += (_, _) => QueueSave();
             PreviewKeyDown += Window_PreviewKeyDown;
             PreviewTextInput += Window_PreviewTextInput;
@@ -382,6 +387,8 @@ namespace SoundPad_Visuals
             int shown = _view?.Cast<object>().Count() ?? total;
 
             string page = _currentPage > 0 ? $"Seite {_currentPage} · " : string.Empty;
+            PageText.Text = _currentPage > 0 ? $"Seite {_currentPage}/{PageCount}" : string.Empty;
+            PageText.Visibility = _currentPage > 0 ? Visibility.Visible : Visibility.Collapsed;
             TitlePanel.ToolTip = (shown == total
                 ? $"{page}{total} Sounds · {withKey} mit Taste"
                 : $"{page}{shown} von {total} Sounds") + $"\n{StatusText.Text}";
@@ -861,15 +868,7 @@ namespace SoundPad_Visuals
             if (!_hotkeys.Register(HkSearch, _settings.FocusSearch, FocusSearch)) failed.Add(_settings.FocusSearch.ToString());
             if (!_hotkeys.Register(HkStop, _settings.StopSound, () => _ = SoundpadRemote.StopAsync())) failed.Add(_settings.StopSound.ToString());
 
-            if (_settings.LegacyNumpadControl)
-            {
-                for (int i = 0; i <= 9; i++)
-                {
-                    int n = i;
-                    var hk = new HotkeySetting(0, 0x60 + i);
-                    if (!_hotkeys.Register(HkLegacyBase + i, hk, () => LegacyNumpad(n))) failed.Add(hk.ToString());
-                }
-            }
+            RegisterNumpad(failed);
 
             // Im Overlay festgelegte Sound-Tasten
             int id = HkSoundBase;
@@ -885,14 +884,47 @@ namespace SoundPad_Visuals
                 ShowToast($"Taste schon belegt: {string.Join(", ", failed)}", 4000);
         }
 
-        /// <summary>Alte Steuerung: Num 0 blendet aus/ein, Num 1-9 zeigt die jeweilige Seite.</summary>
-        private void LegacyNumpad(int n)
+        /// <summary>
+        /// Ziffernblock-Steuerung: Nur solange das Overlay sichtbar ist, gehören Num 0–9 dem Overlay
+        /// (Num 0 = ausblenden, Num 1–9 = Seite). Ausgeblendet funktioniert der Ziffernblock ganz normal.
+        /// </summary>
+        private void RegisterNumpad(List<string>? failed = null)
         {
-            if (n == 0) { ToggleOverlay(); return; }
-            ShowOverlay();
-            _currentPage = n;
-            SearchBox.Clear();
+            if (_hotkeys == null) return;
+            for (int i = 0; i <= 9; i++) _hotkeys.Unregister(HkLegacyBase + i);
+            if (!_settings.LegacyNumpadControl || !IsVisible) return;
+
+            for (int i = 0; i <= 9; i++)
+            {
+                int n = i;
+                var hk = new HotkeySetting(0, 0x60 + i);
+                // Gleiche Taste wie "Overlay ein/aus"? Dann nicht doppelt belegen.
+                if (_settings.ToggleOverlay.Key == hk.Key && _settings.ToggleOverlay.Modifiers == 0) continue;
+                if (!_hotkeys.Register(HkLegacyBase + i, hk, () => NumpadPressed(n))) failed?.Add(hk.ToString());
+            }
+        }
+
+        private void NumpadPressed(int n)
+        {
+            if (n == 0) { HideOverlay(); return; }
+            ShowPage(n);
+        }
+
+        private int PageCount => _sounds.Count == 0 ? 0 : (_sounds.Max(s => s.Index) - 1) / Math.Max(1, _settings.SoundsPerPage) + 1;
+
+        /// <summary>Zeigt nur die Sounds einer Seite (Seite 1 = Soundpad-Nr. 1–10 usw.). Dieselbe Taste nochmal = alle.</summary>
+        private void ShowPage(int n)
+        {
+            if (n > PageCount)
+            {
+                ShowToast(PageCount <= 1 ? "Es gibt nur eine Seite" : $"Es gibt nur {PageCount} Seiten");
+                return;
+            }
+            _currentPage = _currentPage == n ? 0 : n;
+            if (SearchBox.Text.Length > 0) SearchBox.Clear();
+            SearchRow.Visibility = Visibility.Collapsed;
             RefreshView();
+            if (SoundList.Items.Count > 0) SoundList.ScrollIntoView(SoundList.Items[0]);
         }
 
         // ================================================================
