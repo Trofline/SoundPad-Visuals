@@ -1111,8 +1111,9 @@ namespace SoundPad_Visuals
         }
 
         /// <summary>
-        /// Ziffernblock-Steuerung: Nur solange das Overlay sichtbar ist, gehören Num 0–9 dem Overlay
-        /// (Num 0 = ausblenden, Num 1–9 = Seite). Ausgeblendet funktioniert der Ziffernblock ganz normal.
+        /// Ziffernblock-Steuerung: Nur solange das Overlay sichtbar ist, gehören Num 1–9 dem Overlay (Seite wählen).
+        /// Num 0 bleibt frei; aus- und eingeblendet wird mit dem normalen Kürzel (Standard Strg + Num 0).
+        /// Ausgeblendet funktioniert der Ziffernblock ganz normal.
         /// </summary>
         private void RegisterNumpad(List<string>? failed = null)
         {
@@ -1120,7 +1121,7 @@ namespace SoundPad_Visuals
             for (int i = 0; i <= 9; i++) _hotkeys.Unregister(HkLegacyBase + i);
             if (!_settings.LegacyNumpadControl || !IsVisible) return;
 
-            for (int i = 0; i <= 9; i++)
+            for (int i = 1; i <= 9; i++)
             {
                 int n = i;
                 var hk = new HotkeySetting(0, 0x60 + i);
@@ -1130,11 +1131,7 @@ namespace SoundPad_Visuals
             }
         }
 
-        private void NumpadPressed(int n)
-        {
-            if (n == 0) { HideOverlay(); return; }
-            ShowPage(n);
-        }
+        private void NumpadPressed(int n) => ShowPage(n);
 
         private int PageCount => _sounds.Count == 0 ? 0 : (_sounds.Max(s => s.Index) - 1) / Math.Max(1, _settings.SoundsPerPage) + 1;
 

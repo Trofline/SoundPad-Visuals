@@ -61,7 +61,7 @@ namespace SoundPad_Visuals.Core
         public HotkeySetting ToggleOverlay { get; set; } = new(KeyNames.ModControl, 0x60); // Strg+Num 0
         public HotkeySetting FocusSearch { get; set; } = new(KeyNames.ModControl | KeyNames.ModAlt, 0x46);   // Strg+Alt+F
         public HotkeySetting StopSound { get; set; } = new();
-        /// <summary>Ziffernblock-Steuerung, nur solange das Overlay sichtbar ist: Num 0 = ausblenden, Num 1–9 = Seite.</summary>
+        /// <summary>Ziffernblock-Steuerung, nur solange das Overlay sichtbar ist: Num 1–9 = Seite.</summary>
         public bool LegacyNumpadControl { get; set; } = true;
         public int SoundsPerPage { get; set; } = 10;
 
