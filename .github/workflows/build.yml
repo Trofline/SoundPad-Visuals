@@ -19,7 +19,7 @@ jobs:
         run: dotnet test Tests/SoundOverlay.Tests.csproj -c Release
 
       - name: Publish
-        run: dotnet publish "SoundPad Visuals/SoundPad Visuals.csproj" -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -o publish
+        run: dotnet publish "SoundPad Visuals/SoundPad Visuals.csproj" -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -o publish
 
       - name: Smoke test (alle Fenster einmal öffnen)
         shell: pwsh
@@ -30,6 +30,19 @@ jobs:
             Get-Content "$env:APPDATA/SoundOverlay/error.log" -ErrorAction SilentlyContinue
             throw "Selftest fehlgeschlagen (Exit $($p.ExitCode))"
           }
+
+      - name: Arbeitsspeicher messen
+        shell: pwsh
+        run: |
+          $exe = "publish/SoundOverlay.exe"
+          $size = [math]::Round((Get-Item $exe).Length / 1MB, 1)
+          $p = Start-Process -FilePath $exe -PassThru
+          Start-Sleep -Seconds 12
+          $p.Refresh()
+          $ws = [math]::Round($p.WorkingSet64 / 1MB, 1)
+          $priv = [math]::Round($p.PrivateMemorySize64 / 1MB, 1)
+          echo "::notice title=Arbeitsspeicher::Datei $size MB | Arbeitssatz $ws MB | privat $priv MB"
+          Stop-Process -Id $p.Id -Force
 
       - uses: actions/upload-artifact@v4
         with:
@@ -42,37 +55,3 @@ jobs:
           name: screenshots
           path: shots/
 
-  # Misst den Arbeitsspeicher verschiedener Build-Varianten (Ergebnis als Hinweis im Check sichtbar)
-  memory:
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: '10.0.x'
-      - name: Varianten bauen
-        shell: pwsh
-        run: |
-          $proj = "SoundPad Visuals/SoundPad Visuals.csproj"
-          dotnet publish $proj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -o v/compressed
-          dotnet publish $proj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -o v/plain
-          dotnet publish $proj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -p:DebugType=none -o v/framework
-      - name: Speicher messen
-        shell: pwsh
-        run: |
-          foreach ($v in "compressed","plain","framework") {
-            $exe = "v/$v/SoundOverlay.exe"
-            $size = [math]::Round((Get-Item $exe).Length / 1MB, 1)
-            $p = Start-Process -FilePath $exe -PassThru
-            Start-Sleep -Seconds 12
-            $p.Refresh()
-            $ws = [math]::Round($p.WorkingSet64 / 1MB, 1)
-            $priv = [math]::Round($p.PrivateMemorySize64 / 1MB, 1)
-            $cpu = [math]::Round($p.TotalProcessorTime.TotalMilliseconds)
-            Start-Sleep -Seconds 10
-            $p.Refresh()
-            $cpu2 = [math]::Round($p.TotalProcessorTime.TotalMilliseconds) - $cpu
-            echo "::notice title=RAM $v::Datei $size MB | Arbeitssatz $ws MB | privat $priv MB | CPU in 10 s Leerlauf: $cpu2 ms"
-            Stop-Process -Id $p.Id -Force
-            Start-Sleep -Seconds 2
-          }

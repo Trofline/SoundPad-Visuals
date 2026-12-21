@@ -16,6 +16,10 @@
     <ServerGarbageCollection>false</ServerGarbageCollection>
     <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
     <TieredPGO>false</TieredPGO>
+    <!-- Nur deutsche Framework-Texte mitliefern statt aller Sprachen (kleinere Exe) -->
+    <SatelliteResourceLanguages>de</SatelliteResourceLanguages>
+    <!-- Bewusst NICHT komprimieren: eine gepackte Exe entpackt sich beim Start komplett in den RAM (~90 MB statt ~33 MB) -->
+    <EnableCompressionInSingleFile>false</EnableCompressionInSingleFile>
   </PropertyGroup>
 
   <ItemGroup>
