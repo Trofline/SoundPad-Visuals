@@ -19,7 +19,7 @@ jobs:
         run: dotnet test Tests/SoundOverlay.Tests.csproj -c Release
 
       - name: Publish
-        run: dotnet publish "SoundPad Visuals/SoundPad Visuals.csproj" -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -o publish
+        run: dotnet publish "SoundPad Visuals/SoundPad Visuals.csproj" -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -o publish
 
       - name: Smoke test (alle Fenster einmal öffnen)
         shell: pwsh
@@ -31,6 +31,19 @@ jobs:
             throw "Selftest fehlgeschlagen (Exit $($p.ExitCode))"
           }
 
+      - name: Arbeitsspeicher messen
+        shell: pwsh
+        run: |
+          $exe = "publish/SoundOverlay.exe"
+          $size = [math]::Round((Get-Item $exe).Length / 1MB, 1)
+          $p = Start-Process -FilePath $exe -PassThru
+          Start-Sleep -Seconds 12
+          $p.Refresh()
+          $ws = [math]::Round($p.WorkingSet64 / 1MB, 1)
+          $priv = [math]::Round($p.PrivateMemorySize64 / 1MB, 1)
+          echo "::notice title=Arbeitsspeicher::Datei $size MB | Arbeitssatz $ws MB | privat $priv MB"
+          Stop-Process -Id $p.Id -Force
+
       - uses: actions/upload-artifact@v4
         with:
           name: SoundOverlay-win-x64
@@ -41,3 +54,4 @@ jobs:
         with:
           name: screenshots
           path: shots/
+

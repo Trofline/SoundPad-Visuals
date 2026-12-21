@@ -34,7 +34,7 @@ namespace SoundPad_Visuals
         private readonly ObservableCollection<SoundEntry> _sounds = new();
         private ICollectionView? _view;
         private GlobalHotkeys? _hotkeys;
-        private System.Windows.Forms.NotifyIcon? _tray;
+        private TrayIcon? _tray;
         private readonly DispatcherTimer _reloadDebounce;
         private readonly DispatcherTimer _liveTimer;
         private readonly DispatcherTimer _saveDebounce;
@@ -842,7 +842,7 @@ namespace SoundPad_Visuals
         {
             HideOverlay();
             if (_settings.ShowTrayIcon && _tray != null && !_settings.ToggleOverlay.IsSet)
-                _tray.ShowBalloonTip(2500, "Sound Overlay", "Läuft im Infobereich weiter. Doppelklick holt es zurück.", System.Windows.Forms.ToolTipIcon.Info);
+                _tray.ShowBalloon("Sound Overlay", "Läuft im Infobereich weiter. Ein Klick auf das Symbol holt es zurück.");
         }
 
         private void Close_Click(object sender, RoutedEventArgs e) => ExitApp();
@@ -1166,34 +1166,29 @@ namespace SoundPad_Visuals
             }
             if (_tray != null) return;
 
-            System.Drawing.Icon icon;
             try
             {
                 // Eigenes Logo in der passenden kleinen Größe (16/20/24 px je nach Skalierung)
                 var res = Application.GetResourceStream(new Uri("pack://application:,,,/Assets/app.ico"));
-                icon = new System.Drawing.Icon(res.Stream, System.Windows.Forms.SystemInformation.SmallIconSize);
+                _tray = new TrayIcon(res.Stream, "Sound Overlay");
             }
-            catch { icon = System.Drawing.SystemIcons.Application; }
+            catch (Exception ex) { App.Log(ex); return; }
 
-            var menu = new System.Windows.Forms.ContextMenuStrip();
-            menu.Items.Add("Anzeigen / Ausblenden", null, (_, _) => Dispatcher.Invoke(ToggleOverlay));
-            menu.Items.Add("Neu laden", null, (_, _) => Dispatcher.Invoke(() => _ = RefreshAsync()));
-            menu.Items.Add("Einstellungen …", null, (_, _) => Dispatcher.Invoke(OpenSettings));
-            menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
-            menu.Items.Add("Beenden", null, (_, _) => Dispatcher.Invoke(ExitApp));
-
-            _tray = new System.Windows.Forms.NotifyIcon
+            // Dunkles WPF-Menü im selben Stil wie das Kontextmenü der Liste
+            var menu = new ContextMenu();
+            void Item(string text, Action a)
             {
-                Icon = icon,
-                Text = "Sound Overlay",
-                Visible = true,
-                ContextMenuStrip = menu,
-            };
-            _tray.MouseClick += (_, e) =>
-            {
-                if (e.Button == System.Windows.Forms.MouseButtons.Left)
-                    Dispatcher.Invoke(ToggleOverlay);
-            };
+                var mi = new MenuItem { Header = text };
+                mi.Click += (_, _) => a();
+                menu.Items.Add(mi);
+            }
+            Item("Anzeigen / Ausblenden", ToggleOverlay);
+            Item("Neu laden", () => _ = RefreshAsync());
+            Item("Einstellungen …", OpenSettings);
+            menu.Items.Add(new Separator());
+            Item("Beenden", ExitApp);
+            _tray.Menu = menu;
+            _tray.LeftClick += ToggleOverlay;
         }
 
         // ================================================================
@@ -1207,7 +1202,7 @@ namespace SoundPad_Visuals
             if (_tray != null)
             {
                 var t = $"Sound Overlay – {text}";
-                _tray.Text = t.Length > 63 ? t.Substring(0, 63) : t;
+                _tray.Text = t;
             }
         }
 
@@ -1248,11 +1243,7 @@ namespace SoundPad_Visuals
             _spWindow.Dispose();
             foreach (var w in _watchers) w.Dispose();
             _hotkeys?.Dispose();
-            if (_tray != null)
-            {
-                _tray.Visible = false;
-                _tray.Dispose();
-            }
+            _tray?.Dispose();
             base.OnClosing(e);
         }
 
