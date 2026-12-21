@@ -1,0 +1,37 @@
+name: Build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Tests
+        run: dotnet test Tests/SoundOverlay.Tests.csproj -c Release
+
+      - name: Publish
+        run: dotnet publish "SoundPad Visuals/SoundPad Visuals.csproj" -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -o publish
+
+      - name: Smoke test (alle Fenster einmal öffnen)
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath "publish/SoundOverlay.exe" -ArgumentList "--selftest" -PassThru
+          if (-not $p.WaitForExit(60000)) { $p.Kill(); throw "Selftest hängt" }
+          if ($p.ExitCode -ne 0) {
+            Get-Content "$env:APPDATA/SoundOverlay/error.log" -ErrorAction SilentlyContinue
+            throw "Selftest fehlgeschlagen (Exit $($p.ExitCode))"
+          }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SoundOverlay-win-x64
+          path: publish/SoundOverlay.exe

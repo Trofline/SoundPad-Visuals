@@ -1,0 +1,130 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace SoundPad_Visuals.Core
+{
+    public enum SourceMode { Soundpad, Folder }
+    public enum SortMode { Soundpad, Name, MostPlayed, Hotkey }
+
+    /// <summary>Globale Tastenkombination (Modifier-Bitmaske wie RegisterHotKey + Virtual-Key).</summary>
+    public sealed class HotkeySetting
+    {
+        public int Modifiers { get; set; }
+        public int Key { get; set; }
+
+        public HotkeySetting() { }
+        public HotkeySetting(int modifiers, int key) { Modifiers = modifiers; Key = key; }
+
+        [JsonIgnore] public bool IsSet => Key > 0;
+        public override string ToString() => IsSet ? KeyNames.Format(Modifiers, Key) : "Keine";
+    }
+
+    /// <summary>Alle Einstellungen des Overlays. Wird als JSON in %AppData%\SoundOverlay\settings.json gespeichert.</summary>
+    public sealed class AppSettings
+    {
+        public SourceMode Source { get; set; } = SourceMode.Soundpad;
+        /// <summary>Leer = automatisch %AppData%\Leppsoft\soundlist.spl.</summary>
+        public string SoundlistPath { get; set; } = string.Empty;
+        public string FolderPath { get; set; } = string.Empty;
+        public bool FolderRecursive { get; set; } = true;
+        /// <summary>Wenn Soundpad läuft, die Liste live über die Remote-Schnittstelle holen.</summary>
+        public bool UseLiveConnection { get; set; } = true;
+
+        public double Left { get; set; } = double.NaN;
+        public double Top { get; set; } = double.NaN;
+        public double Width { get; set; } = 380;
+        public double Height { get; set; } = 520;
+
+        public double Opacity { get; set; } = 0.92;
+        public double FontSize { get; set; } = 13;
+        public bool Compact { get; set; }
+        public bool OnlyWithHotkey { get; set; }
+        public bool ShowIndex { get; set; } = true;
+        public bool ShowDuration { get; set; } = true;
+        public bool GroupByCategory { get; set; }
+        public SortMode Sort { get; set; } = SortMode.Soundpad;
+        public bool ClickToPlay { get; set; } = true;
+        public bool Locked { get; set; }
+        public bool Topmost { get; set; } = true;
+        public bool StartHidden { get; set; }
+        public bool ShowTrayIcon { get; set; } = true;
+
+        public HotkeySetting ToggleOverlay { get; set; } = new(KeyNames.ModControl | KeyNames.ModAlt, 0x53); // Strg+Alt+S
+        public HotkeySetting FocusSearch { get; set; } = new(KeyNames.ModControl | KeyNames.ModAlt, 0x46);   // Strg+Alt+F
+        public HotkeySetting StopSound { get; set; } = new();
+        /// <summary>Alte Steuerung: Num 0 = ausblenden, F9 = einblenden, Num 1-9 = Seite. Standardmäßig aus, weil sie den Ziffernblock global blockiert.</summary>
+        public bool LegacyNumpadControl { get; set; }
+        public int SoundsPerPage { get; set; } = 10;
+
+        public Dictionary<string, string> CustomLabels { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+        public HashSet<string> Favorites { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+        public bool LegacyImported { get; set; }
+
+        // ---------- Laden / Speichern ----------
+
+        public static string DataDir =>
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "SoundOverlay");
+
+        public static string FilePath => Path.Combine(DataDir, "settings.json");
+
+        /// <summary>Tiefe Kopie (z. B. für den Einstellungsdialog, damit "Abbrechen" nichts verändert).</summary>
+        public AppSettings Clone()
+            => (JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(this, JsonOptions), JsonOptions) ?? new AppSettings()).Normalize();
+
+        private static readonly JsonSerializerOptions JsonOptions = new()
+        {
+            WriteIndented = true,
+            Converters = { new JsonStringEnumConverter() },
+            NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals,
+        };
+
+        public static AppSettings Load() => Load(FilePath);
+
+        public static AppSettings Load(string path)
+        {
+            try
+            {
+                if (File.Exists(path))
+                {
+                    var s = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(path), JsonOptions);
+                    if (s != null) return s.Normalize();
+                }
+            }
+            catch
+            {
+                // Kaputte Datei: sichern und mit Standardwerten starten, statt abzustürzen.
+                try { File.Copy(path, path + ".broken", true); } catch { }
+            }
+            return new AppSettings();
+        }
+
+        public void Save() => Save(FilePath);
+
+        public void Save(string path)
+        {
+            var dir = Path.GetDirectoryName(path);
+            if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+            var tmp = path + ".tmp";
+            File.WriteAllText(tmp, JsonSerializer.Serialize(this, JsonOptions));
+            File.Move(tmp, path, true); // atomar, damit beim Absturz nichts halb geschrieben wird
+        }
+
+        private AppSettings Normalize()
+        {
+            CustomLabels = new Dictionary<string, string>(CustomLabels ?? new(), StringComparer.OrdinalIgnoreCase);
+            Favorites = new HashSet<string>(Favorites ?? new(), StringComparer.OrdinalIgnoreCase);
+            ToggleOverlay ??= new();
+            FocusSearch ??= new();
+            StopSound ??= new();
+            Opacity = Math.Clamp(double.IsNaN(Opacity) ? 0.92 : Opacity, 0.3, 1.0);
+            FontSize = Math.Clamp(double.IsNaN(FontSize) ? 13 : FontSize, 9, 24);
+            Width = double.IsNaN(Width) ? 380 : Math.Max(260, Width);
+            Height = double.IsNaN(Height) ? 520 : Math.Max(200, Height);
+            SoundsPerPage = Math.Clamp(SoundsPerPage, 1, 100);
+            return this;
+        }
+    }
+}

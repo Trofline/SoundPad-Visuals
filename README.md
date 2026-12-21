@@ -1,4 +1,44 @@
-# SoundPad Visuals
+# Sound Overlay (SoundPad Visuals)
 
-# Download here:
-https://github.com/Trofline/SoundPad-Visuals/releases/download/Rel/SoundPad.Visuals.zip
+Ein kleines, immer sichtbares Overlay für [Soundpad](https://www.leppsoft.com/soundpad/): Es zeigt dir auf einen Blick,
+**welcher Sound auf welcher Taste liegt**, ganz ohne Stream Deck.
+
+## Download
+Die aktuelle Version gibt es unter **Releases** bzw. als Build-Artefakt der GitHub Action (`SoundOverlay.exe`).
+Die Datei läuft ohne Installation und ohne extra .NET-Runtime.
+
+Alte Version: https://github.com/Trofline/SoundPad-Visuals/releases/download/Rel/SoundPad.Visuals.zip
+
+## Was es kann
+- **One-Click-Import aus Soundpad:** Starten, fertig. Das Overlay findet deine Soundpad-Liste
+  (`%AppData%\Leppsoft\soundlist.spl`) automatisch und übernimmt Namen, Tastenkürzel, Kategorien und Abspielzähler.
+- **Live-Verbindung:** Läuft Soundpad, holt das Overlay die aktuelle Liste direkt über die Soundpad-Remote-Schnittstelle
+  und aktualisiert sich von selbst, wenn du in Soundpad etwas änderst.
+- **Klick = abspielen:** Ein Klick auf einen Sound spielt ihn in Soundpad ab, „Stopp“ beendet die Wiedergabe.
+- **Suche:** Einfach lostippen. Gesucht wird in Name, Kategorie, Taste und Nummer. Pfeiltasten + Enter spielen ab.
+- **Filter & Sortierung:** nur Sounds mit Taste, Favoriten, nach Name / meist gespielt / Taste, Gruppierung nach Kategorie.
+- **Eigene Beschriftungen:** Rechtsklick → „Beschriftung bearbeiten“, z. B. für Maustasten oder Makros.
+  Beschriftungen aus der alten Version werden beim ersten Start übernommen.
+- **Favoriten**, Name kopieren, Datei im Explorer zeigen.
+- **Globale Tastenkürzel** (frei belegbar): Overlay ein/aus (Standard `Strg + Alt + S`), Suchen (`Strg + Alt + F`), Sound stoppen.
+- **Tray-Symbol**, Autostart mit Windows, ausgeblendet starten, Position fixieren, Deckkraft, Schriftgröße, kompakte Ansicht.
+- Merkt sich Größe und Position und holt das Fenster zurück, falls der Monitor fehlt.
+- Optional die **alte Ziffernblock-Steuerung** (Num 0 = ein/aus, Num 1–9 = Seiten).
+
+## Bedienung
+| Aktion | So geht's |
+| --- | --- |
+| Sound abspielen | Klick oder Enter |
+| Suchen | einfach tippen, Esc leert |
+| Optionen für einen Sound | Rechtsklick |
+| Neu laden | F5 oder ⟳ |
+| Verschieben | Kopf- oder Fußzeile ziehen |
+| Größe ändern | Ecke unten rechts ziehen |
+| Ausblenden | `–`, Esc oder Hotkey; zurück über Tray oder Hotkey |
+
+## Selbst bauen
+```
+dotnet test Tests/SoundOverlay.Tests.csproj
+dotnet publish "SoundPad Visuals/SoundPad Visuals.csproj" -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true
+```
+Benötigt das .NET 10 SDK. Einstellungen liegen in `%AppData%\SoundOverlay\settings.json`.
