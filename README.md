@@ -4,10 +4,8 @@ Ein kleines, immer sichtbares Overlay für [Soundpad](https://www.leppsoft.com/s
 **welcher Sound auf welcher Taste liegt**, ganz ohne Stream Deck.
 
 ## Download
-Die aktuelle Version gibt es unter **Releases** bzw. als Build-Artefakt der GitHub Action (`SoundOverlay.exe`).
-Die Datei läuft ohne Installation und ohne extra .NET-Runtime.
-
-Alte Version: https://github.com/Trofline/SoundPad-Visuals/releases/download/Rel/SoundPad.Visuals.zip
+**[SoundOverlay.exe herunterladen](https://github.com/Trofline/SoundPad-Visuals/releases/latest/download/SoundOverlay.exe)** (neueste Version, siehe auch [Releases](https://github.com/Trofline/SoundPad-Visuals/releases)).
+Die Datei läuft ohne Installation und ohne extra .NET-Runtime. Ausgeblendet braucht das Overlay praktisch keinen Arbeitsspeicher, eingeblendet nur wenige MB.
 
 ## Was es kann
 - **One-Click-Import aus Soundpad:** Starten, fertig. Das Overlay findet deine Soundpad-Liste
