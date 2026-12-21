@@ -64,11 +64,25 @@ namespace SoundPad_Visuals
                 MainWindow = main;
                 main.Start();
                 main.Show();
+                main.LoadDemo();
                 main.UpdateLayout();
+
+                int shotIdx = Array.IndexOf(Environment.GetCommandLineArgs(), "--screenshot");
+                if (shotIdx >= 0 && shotIdx + 1 < Environment.GetCommandLineArgs().Length)
+                {
+                    var dir = Environment.GetCommandLineArgs()[shotIdx + 1];
+                    Directory.CreateDirectory(dir);
+                    SaveShot(main, Path.Combine(dir, "overlay.png"));
+                }
 
                 var settings = new SettingsWindow(AppSettings.Load()) { Owner = main };
                 settings.Show();
                 settings.UpdateLayout();
+                {
+                    int i = Array.IndexOf(Environment.GetCommandLineArgs(), "--screenshot");
+                    if (i >= 0 && i + 1 < Environment.GetCommandLineArgs().Length)
+                        SaveShot(settings, Path.Combine(Environment.GetCommandLineArgs()[i + 1], "settings.png"));
+                }
                 settings.Close();
 
                 var label = new Views.LabelDialog("Test", "", "Strg + F1") { Owner = main };
@@ -88,6 +102,28 @@ namespace SoundPad_Visuals
                 Log(ex);
                 Shutdown(1);
             }
+        }
+
+        private static void SaveShot(Window w, string file)
+        {
+            w.UpdateLayout();
+            var content = (System.Windows.FrameworkElement)w.Content;
+            var bmp = new System.Windows.Media.Imaging.RenderTargetBitmap(
+                (int)Math.Ceiling(content.ActualWidth * 2), (int)Math.Ceiling(content.ActualHeight * 2), 192, 192,
+                System.Windows.Media.PixelFormats.Pbgra32);
+            // dunkler Hintergrund, damit Transparenz sichtbar bleibt
+            var dv = new System.Windows.Media.DrawingVisual();
+            using (var dc = dv.RenderOpen())
+            {
+                dc.DrawRectangle(new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0x3a, 0x3f, 0x4a)), null,
+                    new Rect(0, 0, content.ActualWidth, content.ActualHeight));
+                dc.DrawRectangle(new System.Windows.Media.VisualBrush(content), null, new Rect(0, 0, content.ActualWidth, content.ActualHeight));
+            }
+            bmp.Render(dv);
+            var enc = new System.Windows.Media.Imaging.PngBitmapEncoder();
+            enc.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bmp));
+            using var fs = File.Create(file);
+            enc.Save(fs);
         }
 
         private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)

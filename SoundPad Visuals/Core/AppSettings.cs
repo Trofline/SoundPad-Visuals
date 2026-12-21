@@ -35,15 +35,15 @@ namespace SoundPad_Visuals.Core
 
         public double Left { get; set; } = double.NaN;
         public double Top { get; set; } = double.NaN;
-        public double Width { get; set; } = 380;
-        public double Height { get; set; } = 520;
+        public double Width { get; set; } = 300;
+        public double Height { get; set; } = 440;
 
-        public double Opacity { get; set; } = 0.92;
+        public double Opacity { get; set; } = 0.85;
         public double FontSize { get; set; } = 13;
         public bool Compact { get; set; }
         public bool OnlyWithHotkey { get; set; }
-        public bool ShowIndex { get; set; } = true;
-        public bool ShowDuration { get; set; } = true;
+        public bool ShowIndex { get; set; }
+        public bool ShowDuration { get; set; }
         public bool GroupByCategory { get; set; }
         public SortMode Sort { get; set; } = SortMode.Soundpad;
         public bool ClickToPlay { get; set; } = true;
@@ -62,6 +62,9 @@ namespace SoundPad_Visuals.Core
         public Dictionary<string, string> CustomLabels { get; set; } = new(StringComparer.OrdinalIgnoreCase);
         public HashSet<string> Favorites { get; set; } = new(StringComparer.OrdinalIgnoreCase);
         public bool LegacyImported { get; set; }
+        /// <summary>Version des Einstellungsformats, um neue Standardwerte einmalig zu übernehmen.</summary>
+        public int SettingsVersion { get; set; } = CurrentVersion;
+        public const int CurrentVersion = 2;
 
         // ---------- Laden / Speichern ----------
 
@@ -89,8 +92,13 @@ namespace SoundPad_Visuals.Core
             {
                 if (File.Exists(path))
                 {
-                    var s = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(path), JsonOptions);
-                    if (s != null) return s.Normalize();
+                    var json = File.ReadAllText(path);
+                    var s = JsonSerializer.Deserialize<AppSettings>(json, JsonOptions);
+                    if (s != null)
+                    {
+                        if (!json.Contains("\"SettingsVersion\"", StringComparison.Ordinal)) s.SettingsVersion = 1; // Datei aus v2.0
+                        return s.Normalize();
+                    }
                 }
             }
             catch
@@ -98,7 +106,7 @@ namespace SoundPad_Visuals.Core
                 // Kaputte Datei: sichern und mit Standardwerten starten, statt abzustürzen.
                 try { File.Copy(path, path + ".broken", true); } catch { }
             }
-            return new AppSettings();
+            return new AppSettings().Normalize();
         }
 
         public void Save() => Save(FilePath);
@@ -116,13 +124,24 @@ namespace SoundPad_Visuals.Core
         {
             CustomLabels = new Dictionary<string, string>(CustomLabels ?? new(), StringComparer.OrdinalIgnoreCase);
             Favorites = new HashSet<string>(Favorites ?? new(), StringComparer.OrdinalIgnoreCase);
+            if (SettingsVersion < 2)
+            {
+                // v2: schlichteres Overlay als Standard
+                ShowIndex = false;
+                ShowDuration = false;
+                Width = 300;
+                Height = 440;
+                Opacity = 0.85;
+                Sort = SortMode.Soundpad;
+                SettingsVersion = 2;
+            }
             ToggleOverlay ??= new();
             FocusSearch ??= new();
             StopSound ??= new();
-            Opacity = Math.Clamp(double.IsNaN(Opacity) ? 0.92 : Opacity, 0.3, 1.0);
+            Opacity = Math.Clamp(double.IsNaN(Opacity) ? 0.85 : Opacity, 0.3, 1.0);
             FontSize = Math.Clamp(double.IsNaN(FontSize) ? 13 : FontSize, 9, 24);
-            Width = double.IsNaN(Width) ? 380 : Math.Max(260, Width);
-            Height = double.IsNaN(Height) ? 520 : Math.Max(200, Height);
+            Width = double.IsNaN(Width) ? 300 : Math.Max(200, Width);
+            Height = double.IsNaN(Height) ? 440 : Math.Max(140, Height);
             SoundsPerPage = Math.Clamp(SoundsPerPage, 1, 100);
             return this;
         }

@@ -24,7 +24,7 @@ jobs:
       - name: Smoke test (alle Fenster einmal öffnen)
         shell: pwsh
         run: |
-          $p = Start-Process -FilePath "publish/SoundOverlay.exe" -ArgumentList "--selftest" -PassThru
+          $p = Start-Process -FilePath "publish/SoundOverlay.exe" -ArgumentList "--selftest","--screenshot","$PWD/shots" -PassThru
           if (-not $p.WaitForExit(60000)) { $p.Kill(); throw "Selftest hängt" }
           if ($p.ExitCode -ne 0) {
             Get-Content "$env:APPDATA/SoundOverlay/error.log" -ErrorAction SilentlyContinue
@@ -35,3 +35,9 @@ jobs:
         with:
           name: SoundOverlay-win-x64
           path: publish/SoundOverlay.exe
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: shots/

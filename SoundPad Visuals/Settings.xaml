@@ -86,6 +86,20 @@
                         <Slider x:Name="FontSlider" Grid.Column="1" Minimum="10" Maximum="20" SmallChange="1" LargeChange="2" IsSnapToTickEnabled="True" TickFrequency="1" VerticalAlignment="Center"/>
                         <TextBlock Grid.Column="2" Text="{Binding Value, ElementName=FontSlider, StringFormat={}{0:0} pt}" Foreground="{StaticResource SubTextBrush}" FontSize="11.5" TextAlignment="Right" VerticalAlignment="Center"/>
                     </Grid>
+                    <Grid Margin="0,4,0,4">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="110"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="Sortierung" Foreground="{StaticResource TextBrush}" FontSize="12.5" VerticalAlignment="Center"/>
+                        <ComboBox x:Name="SortBox" Grid.Column="1" Style="{StaticResource DarkCombo}" Height="30">
+                            <ComboBoxItem Content="Wie in Soundpad"/>
+                            <ComboBoxItem Content="Name A–Z"/>
+                            <ComboBoxItem Content="Meist gespielt"/>
+                            <ComboBoxItem Content="Nach Taste"/>
+                        </ComboBox>
+                    </Grid>
+                    <CheckBox x:Name="OnlyHotkeyBox" Style="{StaticResource Switch}" Content="Nur Sounds mit Taste anzeigen"/>
                     <CheckBox x:Name="CompactBox" Style="{StaticResource Switch}" Content="Kompakte Liste"/>
                     <CheckBox x:Name="IndexBox" Style="{StaticResource Switch}" Content="Soundpad-Nummer anzeigen"/>
                     <CheckBox x:Name="MetaBox" Style="{StaticResource Switch}" Content="Kategorie, Dauer und Abspielzähler anzeigen"/>

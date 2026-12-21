@@ -157,6 +157,22 @@ namespace SoundPad_Visuals
             }
         }
 
+        /// <summary>Beispieldaten für Screenshots im Selbsttest (CI).</summary>
+        internal void LoadDemo()
+        {
+            _liveTimer.Stop();
+            _sounds.Clear();
+            string[] names = { "ba dum tss", "Bei mir läuft nicht, bei mir rennt", "Huh sound effect", "boom sound effect",
+                               "AAAAUUUGHHHH Meme Sound Effect", "JoJo's meme music", "firework", "Deine mudder", "aua", "scream" };
+            for (int i = 0; i < names.Length; i++)
+                _sounds.Add(new SoundEntry { Index = i + 1, Title = names[i], Duration = "0:02", HotkeyKey = i < 7 ? 0x61 + i : 0,
+                                             HotkeyModifiers = i == 6 ? KeyNames.ModControl : 0 });
+            _sounds[2].IsFavorite = true;
+            ApplySortAndGroup();
+            SetStatus("Mit Soundpad verbunden", "SuccessBrush");
+            UpdateEmptyState(null);
+        }
+
         private async Task LivePollAsync()
         {
             if (_loading || _settings.Source != SourceMode.Soundpad || !_settings.UseLiveConnection) return;
@@ -262,8 +278,7 @@ namespace SoundPad_Visuals
         private bool FilterSound(object o)
         {
             if (o is not SoundEntry s) return false;
-            if (FilterHotkey.IsChecked == true && !s.HasHotkey) return false;
-            if (FilterFavorites.IsChecked == true && !s.IsFavorite) return false;
+            if (_settings.OnlyWithHotkey && !s.HasHotkey) return false;
 
             if (_currentPage > 0)
             {
@@ -329,9 +344,9 @@ namespace SoundPad_Visuals
             int shown = _view?.Cast<object>().Count() ?? total;
 
             string page = _currentPage > 0 ? $"Seite {_currentPage} · " : string.Empty;
-            CountText.Text = shown == total
+            TitlePanel.ToolTip = (shown == total
                 ? $"{page}{total} Sounds · {withKey} mit Taste"
-                : $"{page}{shown} von {total} Sounds";
+                : $"{page}{shown} von {total} Sounds") + $"\n{StatusText.Text}";
         }
 
         private void UpdateEmptyState(string? error)
@@ -523,7 +538,7 @@ namespace SoundPad_Visuals
         {
             bool has = SearchBox.Text.Length > 0;
             SearchPlaceholder.Visibility = has ? Visibility.Collapsed : Visibility.Visible;
-            ClearSearchButton.Visibility = has ? Visibility.Visible : Visibility.Collapsed;
+            if (has) SearchRow.Visibility = Visibility.Visible;
             if (has) _currentPage = 0;
             RefreshView();
 
@@ -554,27 +569,21 @@ namespace SoundPad_Visuals
             SoundList.ScrollIntoView(SoundList.SelectedItem);
         }
 
-        private void ClearSearch_Click(object sender, RoutedEventArgs e)
+        private void ClearSearch_Click(object sender, RoutedEventArgs e) => CloseSearch();
+
+        private void CloseSearch()
         {
             SearchBox.Clear();
-            SearchBox.Focus();
+            SearchRow.Visibility = Visibility.Collapsed;
+            SoundList.Focus();
         }
 
-        private void Filter_Click(object sender, RoutedEventArgs e)
-        {
-            _settings.OnlyWithHotkey = FilterHotkey.IsChecked == true;
-            QueueSave();
-            RefreshView();
-        }
+        private void SearchButton_Click(object sender, RoutedEventArgs e) => FocusSearch();
 
-        private void SortBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        /// <summary>Leere Suche wieder einklappen, damit das Overlay schlicht bleibt.</summary>
+        private void SearchBox_LostKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
         {
-            if (SortBox.SelectedItem is ComboBoxItem item && Enum.TryParse<SortMode>(item.Tag as string, out var mode))
-            {
-                _settings.Sort = mode;
-                QueueSave();
-                ApplySortAndGroup();
-            }
+            if (SearchBox.Text.Length == 0) SearchRow.Visibility = Visibility.Collapsed;
         }
 
         private async void Window_PreviewKeyDown(object sender, KeyEventArgs e)
@@ -586,7 +595,7 @@ namespace SoundPad_Visuals
             }
             else if (e.Key == Key.Escape)
             {
-                if (SearchBox.Text.Length > 0) SearchBox.Clear();
+                if (SearchRow.Visibility == Visibility.Visible) CloseSearch();
                 else if (_currentPage > 0) { _currentPage = 0; RefreshView(); }
                 else HideOverlay();
                 e.Handled = true;
@@ -602,6 +611,7 @@ namespace SoundPad_Visuals
         private void Window_PreviewTextInput(object sender, TextCompositionEventArgs e)
         {
             if (SearchBox.IsKeyboardFocusWithin || string.IsNullOrWhiteSpace(e.Text) || char.IsControl(e.Text[0])) return;
+            SearchRow.Visibility = Visibility.Visible;
             SearchBox.Focus();
             SearchBox.Text += e.Text;
             SearchBox.CaretIndex = SearchBox.Text.Length;
@@ -612,6 +622,7 @@ namespace SoundPad_Visuals
         {
             ShowOverlay();
             Activate();
+            SearchRow.Visibility = Visibility.Visible;
             SearchBox.Focus();
             SearchBox.SelectAll();
         }
@@ -743,23 +754,9 @@ namespace SoundPad_Visuals
 
             bool playable = _settings.Source == SourceMode.Soundpad;
             StopButton.Visibility = playable ? Visibility.Visible : Visibility.Collapsed;
-            HintText.Text = playable && _settings.ClickToPlay
-                ? "Klick = abspielen · Rechtsklick = Optionen · Tippen = suchen"
-                : "Rechtsklick = Optionen · Tippen = suchen";
         }
 
-        private void SyncFilterControls()
-        {
-            FilterHotkey.IsChecked = _settings.OnlyWithHotkey;
-            foreach (ComboBoxItem item in SortBox.Items)
-            {
-                if ((item.Tag as string) == _settings.Sort.ToString())
-                {
-                    SortBox.SelectedItem = item;
-                    break;
-                }
-            }
-        }
+        private void SyncFilterControls() { }
 
         private void QueueSave()
         {

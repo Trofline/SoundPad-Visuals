@@ -47,6 +47,8 @@ namespace SoundPad_Visuals
 
             OpacitySlider.Value = s.Opacity;
             FontSlider.Value = s.FontSize;
+            SortBox.SelectedIndex = (int)s.Sort;
+            OnlyHotkeyBox.IsChecked = s.OnlyWithHotkey;
             CompactBox.IsChecked = s.Compact;
             IndexBox.IsChecked = s.ShowIndex;
             MetaBox.IsChecked = s.ShowDuration;
@@ -179,6 +181,8 @@ namespace SoundPad_Visuals
 
             s.Opacity = OpacitySlider.Value;
             s.FontSize = FontSlider.Value;
+            s.Sort = (SortMode)Math.Max(0, SortBox.SelectedIndex);
+            s.OnlyWithHotkey = OnlyHotkeyBox.IsChecked == true;
             s.Compact = CompactBox.IsChecked == true;
             s.ShowIndex = IndexBox.IsChecked == true;
             s.ShowDuration = MetaBox.IsChecked == true;

@@ -127,7 +127,7 @@ public class SettingsTests
 
             File.WriteAllText(path, "{ kaputt");
             var fallback = AppSettings.Load(path);
-            Assert.Equal(0.92, fallback.Opacity);
+            Assert.Equal(0.85, fallback.Opacity);
             Assert.True(File.Exists(path + ".broken"));
         }
         finally
@@ -176,5 +176,25 @@ public class CloneTests
         Assert.Equal(0x53, s.ToggleOverlay.Key);
         Assert.True(double.IsNaN(c.Left));
         Assert.Equal("x", c.CustomLabels["A"]);
+    }
+}
+
+public class MigrationTests
+{
+    [Fact]
+    public void OldSettingsGetMinimalDefaults()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"so-{Guid.NewGuid()}.json");
+        try
+        {
+            File.WriteAllText(path, """{ "ShowIndex": true, "ShowDuration": true, "Width": 380, "Height": 520, "CustomLabels": { "a": "b" } }""");
+            var s = AppSettings.Load(path);
+            Assert.False(s.ShowIndex);
+            Assert.False(s.ShowDuration);
+            Assert.Equal(300, s.Width);
+            Assert.Equal("b", s.CustomLabels["a"]); // Nutzerdaten bleiben
+            Assert.Equal(AppSettings.CurrentVersion, s.SettingsVersion);
+        }
+        finally { File.Delete(path); }
     }
 }
