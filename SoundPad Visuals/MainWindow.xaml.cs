@@ -910,7 +910,12 @@ namespace SoundPad_Visuals
             if (_tray != null) return;
 
             System.Drawing.Icon icon;
-            try { icon = System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!) ?? System.Drawing.SystemIcons.Application; }
+            try
+            {
+                // Eigenes Logo in der passenden kleinen Größe (16/20/24 px je nach Skalierung)
+                var res = Application.GetResourceStream(new Uri("pack://application:,,,/Assets/app.ico"));
+                icon = new System.Drawing.Icon(res.Stream, System.Windows.Forms.SystemInformation.SmallIconSize);
+            }
             catch { icon = System.Drawing.SystemIcons.Application; }
 
             var menu = new System.Windows.Forms.ContextMenuStrip();
