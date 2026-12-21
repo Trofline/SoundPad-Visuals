@@ -20,8 +20,8 @@ Alte Version: https://github.com/Trofline/SoundPad-Visuals/releases/download/Rel
 - **Tasten im Overlay festlegen:** Rechtsklick → „Taste festlegen …“, Taste drücken, fertig. Die Taste spielt den Sound systemweit über Soundpad ab. Optional mit eigener Beschriftung (z. B. für Maustasten).
   Beschriftungen aus der alten Version werden beim ersten Start übernommen.
 - **Favoriten**, Name kopieren, Datei im Explorer zeigen.
-- **Ziffernblock-Steuerung fürs Zocken:** `Strg + Num 0` blendet das Overlay ein. Solange es sichtbar ist, blendet `Num 0` es aus
-  und `Num 1`–`Num 9` springen zur jeweiligen Seite (Seite 1 = Sounds 1–10, …), ohne dass du aus dem Spiel tabben musst.
+- **Ziffernblock-Steuerung fürs Zocken:** `Strg + Num 0` blendet das Overlay ein und aus. Solange es sichtbar ist,
+  springen `Num 1`–`Num 9` zur jeweiligen Seite (Seite 1 = Sounds 1–10, …), ohne dass du aus dem Spiel tabben musst.
   Ist das Overlay ausgeblendet, funktioniert der Ziffernblock ganz normal.
 - **Globale Tastenkürzel** (frei belegbar): Overlay ein/aus (Standard `Strg + Num 0`), Suchen (`Strg + Alt + F`), Sound stoppen.
 - **Tray-Symbol**, Autostart mit Windows, ausgeblendet starten, Position fixieren, Deckkraft, Schriftgröße, kompakte Ansicht.
@@ -39,8 +39,8 @@ Alte Version: https://github.com/Trofline/SoundPad-Visuals/releases/download/Rel
 | Neu laden | F5 oder ⟳ |
 | Verschieben | Kopf- oder Fußzeile ziehen |
 | Größe ändern | Ecke unten rechts ziehen |
-| Einblenden | `Strg + Num 0` oder Tray |
-| Ausblenden | `Num 0`, Esc oder `–` |
+| Ein-/Ausblenden | `Strg + Num 0` oder Tray |
+| Ausblenden | Esc oder `–` |
 | Seite 1–9 zeigen | `Num 1` … `Num 9` (nochmal = alle) |
 
 ## Selbst bauen

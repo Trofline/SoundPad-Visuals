@@ -146,7 +146,7 @@
                     <CheckBox x:Name="LegacyBox" Style="{StaticResource Switch}" Margin="0,12,0,0"
                               Content="Ziffernblock-Steuerung, solange das Overlay sichtbar ist"/>
                     <TextBlock Style="{StaticResource Hint}"
-                               Text="Num 0 blendet aus, Num 1–9 springt zur Seite (nochmal drücken = alle). Ausgeblendet funktioniert der Ziffernblock ganz normal."/>
+                               Text="Num 1–9 springt zur Seite (nochmal drücken = alle). Ausgeblendet funktioniert der Ziffernblock ganz normal."/>
                     <Grid Margin="0,8,0,0">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="150"/>
