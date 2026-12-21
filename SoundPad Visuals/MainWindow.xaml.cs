@@ -193,16 +193,6 @@ namespace SoundPad_Visuals
                 await ReloadAsync(false);
                 return;
             }
-            // Neue/geänderte Tasten direkt im Soundpad-Fenster?
-            if (IsVisible && SoundpadRemote.IsRunning)
-            {
-                var win = await Task.Run(() => SoundpadWindowReader.ReadHotkeys());
-                if (win != null && SoundLibrary.WindowSignature(win) != SoundLibrary.LastWindowSignature)
-                {
-                    await ReloadAsync(false);
-                    return;
-                }
-            }
             if (!_settings.UseLiveConnection) return;
 
             bool running = SoundpadRemote.IsRunning;
@@ -378,7 +368,8 @@ namespace SoundPad_Visuals
                 max = Math.Max(max, ft.WidthIncludingTrailingWhitespace);
             }
             // Padding der Tastenkappe (7+7) + Rahmen + Abstand zum Namen
-            double width = max > 0 ? Math.Min(max + 16 + 10, Math.Max(90, ActualWidth * 0.45)) : 22;
+            // Kappe (Padding 7+7, Rahmen) + Abstand zum Namen; ohne Tasten fällt die Spalte weg
+            double width = max > 0 ? Math.Min(max + 16 + 10 + 2, Math.Max(90, ActualWidth * 0.5)) : 0;
             Resources["KeyColumnWidth"] = new GridLength(Math.Ceiling(width));
         }
 

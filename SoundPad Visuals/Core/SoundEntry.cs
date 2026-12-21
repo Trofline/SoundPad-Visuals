@@ -22,9 +22,7 @@ namespace SoundPad_Visuals.Core
         /// <summary>Tastenkürzel wie in Soundpad hinterlegt (leer, wenn keins gesetzt ist).</summary>
         public int HotkeyModifiers { get; set; }
         public int HotkeyKey { get; set; }
-        /// <summary>Taste, wie sie gerade live im Soundpad-Fenster steht (hat Vorrang, weil am aktuellsten).</summary>
-        public string LiveHotkeyText { get; set; } = string.Empty;
-        public string SoundpadHotkey => !string.IsNullOrWhiteSpace(LiveHotkeyText) ? LiveHotkeyText : KeyNames.Format(HotkeyModifiers, HotkeyKey);
+        public string SoundpadHotkey => KeyNames.Format(HotkeyModifiers, HotkeyKey);
 
         private string _customLabel = string.Empty;
         /// <summary>Eigene Beschriftung, die der Nutzer im Overlay vergeben hat (überschreibt die Soundpad-Taste).</summary>

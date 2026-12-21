@@ -51,24 +51,16 @@
             </Setter>
         </Style>
 
-        <!-- Eine Zeile: [Taste] Name. Die Tastenspalte ist für alle gleich breit, damit alles sauber fluchtet. -->
+        <!-- Eine Zeile: Name links, Taste rechts. Die Tastenspalte ist für alle gleich breit, damit alle Tasten bündig starten. -->
         <DataTemplate x:Key="SoundTemplate">
             <Grid Margin="{DynamicResource RowPadding}">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="{DynamicResource KeyColumnWidth}"/>
                     <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="{DynamicResource KeyColumnWidth}"/>
                 </Grid.ColumnDefinitions>
 
-                <!-- Taste -->
-                <Border x:Name="cap" Style="{StaticResource KeyCap}" HorizontalAlignment="Left" VerticalAlignment="Center"
-                        Visibility="{Binding HasHotkey, Converter={StaticResource BoolToVis}}">
-                    <TextBlock Text="{Binding DisplayHotkey}" FontSize="11" Foreground="{StaticResource TextBrush}" TextTrimming="CharacterEllipsis"/>
-                </Border>
-                <TextBlock x:Name="nokey" Text="·" Foreground="{StaticResource MutedTextBrush}" Margin="8,0,0,0"
-                           VerticalAlignment="Center" Visibility="Collapsed"/>
-
                 <!-- Titel + Infos -->
-                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                <StackPanel VerticalAlignment="Center">
                     <DockPanel>
                         <TextBlock DockPanel.Dock="Left" Text="{Binding Index, StringFormat={}{0}.}" Margin="0,0,6,0" FontSize="11"
                                    Foreground="{StaticResource MutedTextBrush}" VerticalAlignment="Center"
@@ -82,13 +74,17 @@
                     <TextBlock x:Name="meta" Text="{Binding Meta}" FontSize="10.5" Foreground="{StaticResource MutedTextBrush}"
                                TextTrimming="CharacterEllipsis" Margin="0,1,0,0" Visibility="{DynamicResource MetaVisibility}"/>
                 </StackPanel>
+
+                <!-- Taste: rechte Spalte, alle Tasten starten auf derselben Linie -->
+                <Border x:Name="cap" Grid.Column="1" Style="{StaticResource KeyCap}" Margin="10,0,0,0"
+                        HorizontalAlignment="Left" VerticalAlignment="Center"
+                        Visibility="{Binding HasHotkey, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Text="{Binding DisplayHotkey}" FontSize="11" Foreground="{StaticResource TextBrush}" TextTrimming="CharacterEllipsis"/>
+                </Border>
             </Grid>
             <DataTemplate.Triggers>
                 <DataTrigger Binding="{Binding Meta}" Value="">
                     <Setter TargetName="meta" Property="Visibility" Value="Collapsed"/>
-                </DataTrigger>
-                <DataTrigger Binding="{Binding HasHotkey}" Value="False">
-                    <Setter TargetName="nokey" Property="Visibility" Value="Visible"/>
                 </DataTrigger>
                 <DataTrigger Binding="{Binding IsCustom}" Value="True">
                     <Setter TargetName="cap" Property="BorderBrush" Value="#998B5CF6"/>

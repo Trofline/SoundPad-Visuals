@@ -277,33 +277,3 @@ public class NumpadDefaultsTests
     [Fact]
     public void FreshDefaults() => Assert.Equal("Strg + Num 0", new AppSettings().ToggleOverlay.ToString());
 }
-
-public class SoundpadHotkeyTextTests
-{
-    [Theory]
-    [InlineData("Ctrl+Alt+Shift+O", "Strg + Alt + Umschalt + O")]
-    [InlineData("Ctrl+Shift+F1", "Strg + Umschalt + F1")]
-    [InlineData("Alt+Num5", "Alt + Num 5")]
-    [InlineData("Num+", "Num +")]
-    [InlineData("Ctrl++", "Strg + +")]
-    [InlineData("F9", "F9")]
-    public void TranslatesToGerman(string input, string expected) => Assert.Equal(expected, SoundpadHotkeyText.ToGerman(input));
-
-    [Theory]
-    [InlineData("Ctrl+Shift+F1", true)]
-    [InlineData("Alt+Num5", true)]
-    [InlineData("F12", true)]
-    [InlineData("Amenakeu.m4a", false)]
-    [InlineData("0:03", false)]
-    [InlineData("4", false)]
-    [InlineData("", false)]
-    [InlineData("99% von Euch sind … RATTEN   Inscope21 aka Karl Ess.m4a", false)]
-    public void RecognisesHotkeys(string text, bool expected) => Assert.Equal(expected, SoundpadHotkeyText.IsHotkey(text));
-
-    [Fact]
-    public void LiveTextWinsOverStoredKey()
-    {
-        var s = new SoundEntry { HotkeyKey = 0x70, LiveHotkeyText = "Strg + Alt + Umschalt + O" };
-        Assert.Equal("Strg + Alt + Umschalt + O", s.DisplayHotkey);
-    }
-}
