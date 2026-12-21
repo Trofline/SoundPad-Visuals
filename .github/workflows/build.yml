@@ -41,3 +41,38 @@ jobs:
         with:
           name: screenshots
           path: shots/
+
+  # Misst den Arbeitsspeicher verschiedener Build-Varianten (Ergebnis als Hinweis im Check sichtbar)
+  memory:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Varianten bauen
+        shell: pwsh
+        run: |
+          $proj = "SoundPad Visuals/SoundPad Visuals.csproj"
+          dotnet publish $proj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -o v/compressed
+          dotnet publish $proj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -o v/plain
+          dotnet publish $proj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -p:DebugType=none -o v/framework
+      - name: Speicher messen
+        shell: pwsh
+        run: |
+          foreach ($v in "compressed","plain","framework") {
+            $exe = "v/$v/SoundOverlay.exe"
+            $size = [math]::Round((Get-Item $exe).Length / 1MB, 1)
+            $p = Start-Process -FilePath $exe -PassThru
+            Start-Sleep -Seconds 12
+            $p.Refresh()
+            $ws = [math]::Round($p.WorkingSet64 / 1MB, 1)
+            $priv = [math]::Round($p.PrivateMemorySize64 / 1MB, 1)
+            $cpu = [math]::Round($p.TotalProcessorTime.TotalMilliseconds)
+            Start-Sleep -Seconds 10
+            $p.Refresh()
+            $cpu2 = [math]::Round($p.TotalProcessorTime.TotalMilliseconds) - $cpu
+            echo "::notice title=RAM $v::Datei $size MB | Arbeitssatz $ws MB | privat $priv MB | CPU in 10 s Leerlauf: $cpu2 ms"
+            Stop-Process -Id $p.Id -Force
+            Start-Sleep -Seconds 2
+          }
