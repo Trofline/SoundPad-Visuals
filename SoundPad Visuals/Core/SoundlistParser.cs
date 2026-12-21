@@ -55,6 +55,20 @@ namespace SoundPad_Visuals.Core
             return result;
         }
 
+        /// <summary>
+        /// Soundpads Autosave-Datei (soundlist.spl) verweist im Wurzelelement per url="…" auf die zuletzt
+        /// geöffnete/gespeicherte Liste. Liefert diesen Pfad oder einen leeren String.
+        /// </summary>
+        public static string GetLinkedListPath(string xml)
+        {
+            try
+            {
+                var root = XDocument.Parse(xml).Root;
+                return root == null ? string.Empty : Attr(root, "url");
+            }
+            catch { return string.Empty; }
+        }
+
         /// <summary>Ordnet Sounds ihren Kategorien zu (Kategorie-Elemente verweisen per id auf den Listenindex).</summary>
         private static void ApplyCategories(XElement root, List<SoundEntry> sounds)
         {

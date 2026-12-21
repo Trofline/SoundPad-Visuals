@@ -21,6 +21,9 @@ namespace SoundPad_Visuals.Services
         public static string DefaultSoundlistPath =>
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Leppsoft", "soundlist.spl");
 
+        /// <summary>Die von Soundpad zuletzt gespeicherte Liste (falls vorhanden), wird ebenfalls überwacht.</summary>
+        public static string? LinkedListPath { get; private set; }
+
         public static string ResolveSoundlistPath(AppSettings s) =>
             string.IsNullOrWhiteSpace(s.SoundlistPath) ? DefaultSoundlistPath : s.SoundlistPath;
 
@@ -57,7 +60,27 @@ namespace SoundPad_Visuals.Services
             string? fileError = null;
             if (File.Exists(path))
             {
-                try { fromFile = SoundlistParser.Parse(await ReadSharedAsync(path)); }
+                try
+                {
+                    var xml = await ReadSharedAsync(path);
+                    fromFile = SoundlistParser.Parse(xml);
+
+                    // Zusätzlich die verknüpfte Liste (z. B. Documents\...\Edited.spl) lesen: Dort landen die
+                    // Tastenkürzel, wenn man in Soundpad Strg+S drückt. Die neuere Datei gewinnt.
+                    var linked = SoundlistParser.GetLinkedListPath(xml);
+                    if (!string.IsNullOrWhiteSpace(linked) && File.Exists(linked)
+                        && !string.Equals(Path.GetFullPath(linked), Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase))
+                    {
+                        LinkedListPath = linked;
+                        var linkedSounds = SoundlistParser.Parse(await ReadSharedAsync(linked));
+                        bool linkedNewer = File.GetLastWriteTimeUtc(linked) > File.GetLastWriteTimeUtc(path);
+                        MergeHotkeys(fromFile, linkedSounds, overwrite: linkedNewer);
+                    }
+                    else
+                    {
+                        LinkedListPath = null;
+                    }
+                }
                 catch (Exception ex) { fileError = $"Soundliste konnte nicht gelesen werden: {ex.Message}"; }
             }
 
@@ -100,7 +123,7 @@ namespace SoundPad_Visuals.Services
         }
 
         /// <summary>Überträgt Tastenkürzel und Kategorien aus der Datei auf die Live-Liste (Abgleich über Pfad, sonst Titel).</summary>
-        public static void MergeHotkeys(List<SoundEntry> target, List<SoundEntry> source)
+        public static void MergeHotkeys(List<SoundEntry> target, List<SoundEntry> source, bool overwrite = false)
         {
             var byUrl = source.Where(x => !string.IsNullOrEmpty(x.Url))
                               .GroupBy(x => x.Url, StringComparer.OrdinalIgnoreCase)
@@ -112,7 +135,7 @@ namespace SoundPad_Visuals.Services
             {
                 if ((!string.IsNullOrEmpty(t.Url) && byUrl.TryGetValue(t.Url, out var src)) || byTitle.TryGetValue(t.Title, out src))
                 {
-                    if (t.HotkeyKey == 0)
+                    if (t.HotkeyKey == 0 || (overwrite && src.HotkeyKey != 0) || (overwrite && src.HotkeyKey == 0))
                     {
                         t.HotkeyKey = src.HotkeyKey;
                         t.HotkeyModifiers = src.HotkeyModifiers;

@@ -34,7 +34,6 @@ namespace SoundPad_Visuals
         private ICollectionView? _view;
         private GlobalHotkeys? _hotkeys;
         private System.Windows.Forms.NotifyIcon? _tray;
-        private FileSystemWatcher? _watcher;
         private readonly DispatcherTimer _reloadDebounce;
         private readonly DispatcherTimer _liveTimer;
         private readonly DispatcherTimer _saveDebounce;
@@ -200,46 +199,51 @@ namespace SoundPad_Visuals
         private static string Signature(IEnumerable<SoundEntry> list)
             => string.Join("|", list.Select(s => $"{s.Index}:{s.Title}:{s.HotkeyModifiers}:{s.HotkeyKey}"));
 
+        private readonly List<FileSystemWatcher> _watchers = new();
+
         private void SetupWatcher()
         {
-            _watcher?.Dispose();
-            _watcher = null;
+            foreach (var w in _watchers) w.Dispose();
+            _watchers.Clear();
 
             try
             {
-                string? dir = null, filter = null;
-                bool sub = false;
                 if (_settings.Source == SourceMode.Soundpad)
                 {
-                    var path = SoundLibrary.ResolveSoundlistPath(_settings);
-                    dir = Path.GetDirectoryName(path);
-                    filter = Path.GetFileName(path);
+                    Watch(SoundLibrary.ResolveSoundlistPath(_settings));
+                    if (SoundLibrary.LinkedListPath != null) Watch(SoundLibrary.LinkedListPath);
                 }
                 else if (Directory.Exists(_settings.FolderPath))
                 {
-                    dir = _settings.FolderPath;
-                    filter = "*.*";
-                    sub = _settings.FolderRecursive;
+                    AddWatcher(_settings.FolderPath, "*.*", _settings.FolderRecursive);
                 }
-
-                if (dir == null || !Directory.Exists(dir)) return;
-
-                _watcher = new FileSystemWatcher(dir, filter ?? "*.*")
-                {
-                    IncludeSubdirectories = sub,
-                    NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.FileName | NotifyFilters.Size,
-                    EnableRaisingEvents = true,
-                };
-                FileSystemEventHandler h = (_, _) => Dispatcher.BeginInvoke(() => { _reloadDebounce.Stop(); _reloadDebounce.Start(); });
-                _watcher.Changed += h;
-                _watcher.Created += h;
-                _watcher.Deleted += h;
-                _watcher.Renamed += (_, _) => Dispatcher.BeginInvoke(() => { _reloadDebounce.Stop(); _reloadDebounce.Start(); });
             }
             catch (Exception ex)
             {
                 App.Log(ex);
             }
+        }
+
+        private void Watch(string file)
+        {
+            var dir = Path.GetDirectoryName(file);
+            if (dir != null && Directory.Exists(dir)) AddWatcher(dir, Path.GetFileName(file), false);
+        }
+
+        private void AddWatcher(string dir, string filter, bool sub)
+        {
+            var w = new FileSystemWatcher(dir, filter)
+            {
+                IncludeSubdirectories = sub,
+                NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.FileName | NotifyFilters.Size,
+            };
+            FileSystemEventHandler h = (_, _) => Dispatcher.BeginInvoke(() => { _reloadDebounce.Stop(); _reloadDebounce.Start(); });
+            w.Changed += h;
+            w.Created += h;
+            w.Deleted += h;
+            w.Renamed += (_, _) => Dispatcher.BeginInvoke(() => { _reloadDebounce.Stop(); _reloadDebounce.Start(); });
+            w.EnableRaisingEvents = true;
+            _watchers.Add(w);
         }
 
         /// <summary>Eigene Beschriftungen und Favoriten auf die geladenen Sounds anwenden.</summary>
@@ -910,7 +914,7 @@ namespace SoundPad_Visuals
 
             SaveSettings();
             _liveTimer.Stop();
-            _watcher?.Dispose();
+            foreach (var w in _watchers) w.Dispose();
             _hotkeys?.Dispose();
             if (_tray != null)
             {
