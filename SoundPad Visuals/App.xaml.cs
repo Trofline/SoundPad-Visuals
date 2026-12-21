@@ -85,7 +85,7 @@ namespace SoundPad_Visuals
                 }
                 settings.Close();
 
-                var label = new Views.LabelDialog("Test", "", "Strg + F1") { Owner = main };
+                var label = new Views.LabelDialog("Test", new AppSettings().StopSound, "", "Strg + F1") { Owner = main };
                 label.Show();
                 label.UpdateLayout();
                 label.Close();

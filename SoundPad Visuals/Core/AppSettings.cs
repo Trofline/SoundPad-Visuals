@@ -61,6 +61,8 @@ namespace SoundPad_Visuals.Core
 
         public Dictionary<string, string> CustomLabels { get; set; } = new(StringComparer.OrdinalIgnoreCase);
         public HashSet<string> Favorites { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+        /// <summary>Im Overlay festgelegte Tasten pro Sound (Schlüssel = Dateipfad).</summary>
+        public Dictionary<string, HotkeySetting> SoundHotkeys { get; set; } = new(StringComparer.OrdinalIgnoreCase);
         public bool LegacyImported { get; set; }
         /// <summary>Version des Einstellungsformats, um neue Standardwerte einmalig zu übernehmen.</summary>
         public int SettingsVersion { get; set; } = CurrentVersion;
@@ -124,6 +126,7 @@ namespace SoundPad_Visuals.Core
         {
             CustomLabels = new Dictionary<string, string>(CustomLabels ?? new(), StringComparer.OrdinalIgnoreCase);
             Favorites = new HashSet<string>(Favorites ?? new(), StringComparer.OrdinalIgnoreCase);
+            SoundHotkeys = new Dictionary<string, HotkeySetting>(SoundHotkeys ?? new(), StringComparer.OrdinalIgnoreCase);
             if (SettingsVersion < 2)
             {
                 // v2: schlichteres Overlay als Standard

@@ -11,13 +11,13 @@ Alte Version: https://github.com/Trofline/SoundPad-Visuals/releases/download/Rel
 
 ## Was es kann
 - **One-Click-Import aus Soundpad:** Starten, fertig. Das Overlay findet deine Soundpad-Liste
-  (`%AppData%\Leppsoft\soundlist.spl`) automatisch und übernimmt Namen, Tastenkürzel, Kategorien und Abspielzähler.
+  (`%AppData%\Leppsoft\soundlist.spl`) automatisch und übernimmt Namen, Tastenkürzel (auch aus der Registry, wo neuere Soundpad-Versionen sie ablegen), Kategorien und Abspielzähler.
 - **Live-Verbindung:** Läuft Soundpad, holt das Overlay die aktuelle Liste direkt über die Soundpad-Remote-Schnittstelle
   und aktualisiert sich von selbst, wenn du in Soundpad etwas änderst.
 - **Klick = abspielen:** Ein Klick auf einen Sound spielt ihn in Soundpad ab, „Stopp“ beendet die Wiedergabe.
 - **Suche:** Einfach lostippen. Gesucht wird in Name, Kategorie, Taste und Nummer. Pfeiltasten + Enter spielen ab.
 - **Filter & Sortierung:** nur Sounds mit Taste, Favoriten, nach Name / meist gespielt / Taste, Gruppierung nach Kategorie.
-- **Eigene Beschriftungen:** Rechtsklick → „Beschriftung bearbeiten“, z. B. für Maustasten oder Makros.
+- **Tasten im Overlay festlegen:** Rechtsklick → „Taste festlegen …“, Taste drücken, fertig. Die Taste spielt den Sound systemweit über Soundpad ab. Optional mit eigener Beschriftung (z. B. für Maustasten).
   Beschriftungen aus der alten Version werden beim ersten Start übernommen.
 - **Favoriten**, Name kopieren, Datei im Explorer zeigen.
 - **Globale Tastenkürzel** (frei belegbar): Overlay ein/aus (Standard `Strg + Alt + S`), Suchen (`Strg + Alt + F`), Sound stoppen.

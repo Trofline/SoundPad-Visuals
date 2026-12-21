@@ -1,3 +1,4 @@
+using System;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 
@@ -39,9 +40,30 @@ namespace SoundPad_Visuals.Core
             }
         }
 
-        public string DisplayHotkey => !string.IsNullOrWhiteSpace(CustomLabel) ? CustomLabel : SoundpadHotkey;
+        private int _overlayModifiers;
+        private int _overlayKey;
+        /// <summary>Tastenkürzel, das im Overlay festgelegt wurde (spielt den Sound über Soundpad ab).</summary>
+        public int OverlayHotkeyModifiers => _overlayModifiers;
+        public int OverlayHotkeyKey => _overlayKey;
+        public string OverlayHotkey => KeyNames.Format(_overlayModifiers, _overlayKey);
+
+        public void SetOverlayHotkey(int modifiers, int key)
+        {
+            _overlayModifiers = key > 0 ? modifiers : 0;
+            _overlayKey = Math.Max(0, key);
+            OnPropertyChanged(nameof(OverlayHotkey));
+            OnPropertyChanged(nameof(DisplayHotkey));
+            OnPropertyChanged(nameof(HasHotkey));
+            OnPropertyChanged(nameof(IsCustom));
+        }
+
+        /// <summary>Was in der Tastenkappe steht: eigene Beschriftung › Overlay-Taste › Soundpad-Taste.</summary>
+        public string DisplayHotkey =>
+            !string.IsNullOrWhiteSpace(CustomLabel) ? CustomLabel
+            : _overlayKey > 0 ? OverlayHotkey
+            : SoundpadHotkey;
         public bool HasHotkey => !string.IsNullOrWhiteSpace(DisplayHotkey);
-        public bool IsCustom => !string.IsNullOrWhiteSpace(CustomLabel);
+        public bool IsCustom => !string.IsNullOrWhiteSpace(CustomLabel) || _overlayKey > 0;
 
         /// <summary>Schlüssel, unter dem eigene Beschriftungen gespeichert werden.</summary>
         public string Key => !string.IsNullOrEmpty(Url) ? Url.ToLowerInvariant() : Title.ToLowerInvariant();

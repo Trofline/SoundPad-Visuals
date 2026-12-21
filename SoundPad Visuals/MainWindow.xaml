@@ -19,6 +19,7 @@
         <Visibility x:Key="IndexVisibility">Visible</Visibility>
         <Visibility x:Key="MetaVisibility">Visible</Visibility>
         <Thickness x:Key="RowPadding">8,5,6,5</Thickness>
+        <GridLength x:Key="KeyColumnWidth">40</GridLength>
 
         <!-- Zeile in der Soundliste -->
         <Style x:Key="SoundItem" TargetType="ListBoxItem">
@@ -49,44 +50,48 @@
             </Setter>
         </Style>
 
+        <!-- Eine Zeile: [Taste] Name. Die Tastenspalte ist für alle gleich breit, damit alles sauber fluchtet. -->
         <DataTemplate x:Key="SoundTemplate">
             <Grid Margin="{DynamicResource RowPadding}">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="{DynamicResource KeyColumnWidth}"/>
                     <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
 
-                <!-- Nummer in Soundpad -->
-                <TextBlock Text="{Binding Index}" MinWidth="24" Margin="0,0,8,0" VerticalAlignment="Center"
-                           Foreground="{StaticResource MutedTextBrush}" FontSize="11" TextAlignment="Right"
-                           Visibility="{DynamicResource IndexVisibility}"/>
+                <!-- Taste -->
+                <Border x:Name="cap" Style="{StaticResource KeyCap}" HorizontalAlignment="Left" VerticalAlignment="Center"
+                        Visibility="{Binding HasHotkey, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Text="{Binding DisplayHotkey}" FontSize="11" Foreground="{StaticResource TextBrush}" TextTrimming="CharacterEllipsis"/>
+                </Border>
+                <TextBlock x:Name="nokey" Text="·" Foreground="{StaticResource MutedTextBrush}" Margin="8,0,0,0"
+                           VerticalAlignment="Center" Visibility="Collapsed"/>
 
                 <!-- Titel + Infos -->
                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
                     <DockPanel>
+                        <TextBlock DockPanel.Dock="Left" Text="{Binding Index, StringFormat={}{0}.}" Margin="0,0,6,0" FontSize="11"
+                                   Foreground="{StaticResource MutedTextBrush}" VerticalAlignment="Center"
+                                   Visibility="{DynamicResource IndexVisibility}"/>
                         <TextBlock DockPanel.Dock="Left" Text="&#xE735;" FontFamily="{StaticResource IconFont}" FontSize="10"
                                    Foreground="{StaticResource StarBrush}" Margin="0,0,5,0" VerticalAlignment="Center"
                                    Visibility="{Binding IsFavorite, Converter={StaticResource BoolToVis}}"/>
-                        <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" Foreground="#E6F2F2F7" ToolTip="{Binding Title}"/>
+                        <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" Foreground="#E6F2F2F7"
+                                   VerticalAlignment="Center" ToolTip="{Binding Title}"/>
                     </DockPanel>
                     <TextBlock x:Name="meta" Text="{Binding Meta}" FontSize="10.5" Foreground="{StaticResource MutedTextBrush}"
                                TextTrimming="CharacterEllipsis" Margin="0,1,0,0" Visibility="{DynamicResource MetaVisibility}"/>
                 </StackPanel>
-
-                <!-- Taste -->
-                <Border x:Name="cap" Grid.Column="2" Style="{StaticResource KeyCap}" Margin="10,0,0,0" VerticalAlignment="Center"
-                        Visibility="{Binding HasHotkey, Converter={StaticResource BoolToVis}}">
-                    <TextBlock Text="{Binding DisplayHotkey}" FontSize="11" Foreground="{StaticResource TextBrush}"/>
-                </Border>
             </Grid>
             <DataTemplate.Triggers>
                 <DataTrigger Binding="{Binding Meta}" Value="">
                     <Setter TargetName="meta" Property="Visibility" Value="Collapsed"/>
                 </DataTrigger>
+                <DataTrigger Binding="{Binding HasHotkey}" Value="False">
+                    <Setter TargetName="nokey" Property="Visibility" Value="Visible"/>
+                </DataTrigger>
                 <DataTrigger Binding="{Binding IsCustom}" Value="True">
-                    <Setter TargetName="cap" Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
-                    <Setter TargetName="cap" Property="ToolTip" Value="Eigene Beschriftung"/>
+                    <Setter TargetName="cap" Property="BorderBrush" Value="#998B5CF6"/>
+                    <Setter TargetName="cap" Property="ToolTip" Value="Im Overlay festgelegt"/>
                 </DataTrigger>
             </DataTemplate.Triggers>
         </DataTemplate>
@@ -95,10 +100,10 @@
             <MenuItem Header="Abspielen" Click="MenuPlay_Click">
                 <MenuItem.Icon><TextBlock Style="{StaticResource MenuIcon}" Text="&#xE768;"/></MenuItem.Icon>
             </MenuItem>
-            <MenuItem Header="Beschriftung bearbeiten …" Click="MenuEditLabel_Click">
-                <MenuItem.Icon><TextBlock Style="{StaticResource MenuIcon}" Text="&#xE70F;"/></MenuItem.Icon>
+            <MenuItem Header="Taste festlegen …" Click="MenuEditLabel_Click">
+                <MenuItem.Icon><TextBlock Style="{StaticResource MenuIcon}" Text="&#xE765;"/></MenuItem.Icon>
             </MenuItem>
-            <MenuItem Header="Beschriftung zurücksetzen" Click="MenuResetLabel_Click">
+            <MenuItem Header="Taste entfernen" Click="MenuResetLabel_Click">
                 <MenuItem.Icon><TextBlock Style="{StaticResource MenuIcon}" Text="&#xE777;"/></MenuItem.Icon>
             </MenuItem>
             <MenuItem Header="Favorit an/aus" Click="MenuFavorite_Click">

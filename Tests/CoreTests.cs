@@ -219,3 +219,37 @@ public class SoundpadHotkeyMapTests
     [InlineData("kaputt|1:|:5|x:y")]
     public void IgnoresGarbage(string? value) => Assert.Empty(SoundpadHotkeyMap.Parse(value));
 }
+
+public class OverlayHotkeyTests
+{
+    [Fact]
+    public void PrecedenceIsLabelThenOverlayThenSoundpad()
+    {
+        var s = new SoundEntry { Title = "x", HotkeyKey = 0x70 };
+        Assert.Equal("F1", s.DisplayHotkey);
+        s.SetOverlayHotkey(KeyNames.ModAlt, 0x31);
+        Assert.Equal("Alt + 1", s.DisplayHotkey);
+        Assert.True(s.IsCustom);
+        s.CustomLabel = "Maus 4";
+        Assert.Equal("Maus 4", s.DisplayHotkey);
+        s.CustomLabel = "";
+        s.SetOverlayHotkey(0, 0);
+        Assert.Equal("F1", s.DisplayHotkey);
+        Assert.False(s.IsCustom);
+    }
+
+    [Fact]
+    public void SoundHotkeysSurviveSaveAndLoad()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"so-{Guid.NewGuid()}.json");
+        try
+        {
+            var s = new AppSettings();
+            s.SoundHotkeys["c:\\a.mp3"] = new HotkeySetting(KeyNames.ModControl, 0x31);
+            s.Save(path);
+            var l = AppSettings.Load(path);
+            Assert.Equal("Strg + 1", l.SoundHotkeys["C:\\A.MP3"].ToString());
+        }
+        finally { File.Delete(path); }
+    }
+}

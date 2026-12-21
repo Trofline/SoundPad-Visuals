@@ -28,6 +28,7 @@ namespace SoundPad_Visuals
         private const int HkSearch = 2;
         private const int HkStop = 3;
         private const int HkLegacyBase = 200; // 200..209 = Num 0..9
+        private const int HkSoundBase = 1000; // Sound-Tasten aus dem Overlay
 
         private AppSettings _settings = new();
         private readonly ObservableCollection<SoundEntry> _sounds = new();
@@ -127,6 +128,7 @@ namespace SoundPad_Visuals
                 _isLive = result.IsLive;
 
                 ApplySortAndGroup();
+                UpdateKeyColumn();
 
                 if (selectedKey != null)
                     SoundList.SelectedItem = _sounds.FirstOrDefault(s => s.Key == selectedKey);
@@ -141,6 +143,7 @@ namespace SoundPad_Visuals
                 UpdateEmptyState(result.Error);
                 UpdateCounts();
                 SetupWatcher();
+                SetupHotkeys();
 
                 if (showToast && result.Error == null)
                     ShowToast($"{result.Sounds.Count} Sounds geladen");
@@ -263,6 +266,7 @@ namespace SoundPad_Visuals
             foreach (var s in sounds)
             {
                 if (_settings.CustomLabels.TryGetValue(s.Key, out var label)) s.CustomLabel = label;
+                if (_settings.SoundHotkeys.TryGetValue(s.Key, out var hk) && hk.IsSet) s.SetOverlayHotkey(hk.Modifiers, hk.Key);
                 s.IsFavorite = _settings.Favorites.Contains(s.Key);
             }
         }
@@ -345,8 +349,27 @@ namespace SoundPad_Visuals
             UpdateCounts();
         }
 
+        /// <summary>Tastenspalte so breit wie die längste Taste (begrenzt), damit alle Namen bündig starten.</summary>
+        private void UpdateKeyColumn()
+        {
+            var dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
+            var face = new Typeface(FontFamily, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
+            double max = 0;
+            foreach (var s in _sounds)
+            {
+                if (!s.HasHotkey) continue;
+                var ft = new FormattedText(s.DisplayHotkey, System.Globalization.CultureInfo.CurrentCulture,
+                    FlowDirection.LeftToRight, face, 11 * _settings.FontSize / 13.0, Brushes.White, dpi);
+                max = Math.Max(max, ft.WidthIncludingTrailingWhitespace);
+            }
+            // Padding der Tastenkappe (7+7) + Rahmen + Abstand zum Namen
+            double width = max > 0 ? Math.Min(max + 16 + 10, Math.Max(90, ActualWidth * 0.45)) : 22;
+            Resources["KeyColumnWidth"] = new GridLength(Math.Ceiling(width));
+        }
+
         private void RefreshView()
         {
+            UpdateKeyColumn();
             _view?.Refresh();
             UpdateCounts();
             UpdateEmptyState(null);
@@ -493,28 +516,51 @@ namespace SoundPad_Visuals
 
         private async void MenuPlay_Click(object sender, RoutedEventArgs e) => await PlayAsync(MenuSound(sender));
 
-        private void MenuEditLabel_Click(object sender, RoutedEventArgs e)
-        {
-            var s = MenuSound(sender);
-            if (s == null) return;
+        private void MenuEditLabel_Click(object sender, RoutedEventArgs e) => EditHotkey(MenuSound(sender));
 
-            var dlg = new LabelDialog(s.Title, s.CustomLabel, s.SoundpadHotkey) { Owner = this };
-            if (dlg.ShowDialog() == true)
-                SetCustomLabel(s, dlg.Result);
+        private void EditHotkey(SoundEntry? s)
+        {
+            if (s == null) return;
+            var current = new HotkeySetting(s.OverlayHotkeyModifiers, s.OverlayHotkeyKey);
+            var dlg = new LabelDialog(s.Title, current, s.CustomLabel, s.SoundpadHotkey) { Owner = this };
+
+            // Während der Aufnahme dürfen die eigenen globalen Tasten nicht dazwischenfunken
+            _hotkeys?.UnregisterAll();
+            bool ok = dlg.ShowDialog() == true;
+            if (ok) ApplySoundHotkey(s, dlg.Hotkey, dlg.Label);
+            SetupHotkeys();
         }
 
         private void MenuResetLabel_Click(object sender, RoutedEventArgs e)
         {
             var s = MenuSound(sender);
-            if (s != null) SetCustomLabel(s, string.Empty);
+            if (s == null) return;
+            ApplySoundHotkey(s, new HotkeySetting(), string.Empty);
+            SetupHotkeys();
         }
 
-        private void SetCustomLabel(SoundEntry s, string label)
+        private void ApplySoundHotkey(SoundEntry s, HotkeySetting hk, string label)
         {
+            // Dieselbe Taste darf nur ein Sound haben: beim bisherigen Besitzer entfernen
+            if (hk.IsSet)
+            {
+                foreach (var other in _sounds.Where(o => o != s && o.OverlayHotkeyKey == hk.Key && o.OverlayHotkeyModifiers == hk.Modifiers).ToList())
+                {
+                    other.SetOverlayHotkey(0, 0);
+                    _settings.SoundHotkeys.Remove(other.Key);
+                    ShowToast($"Taste von „{other.Title}“ übernommen");
+                }
+            }
+
+            s.SetOverlayHotkey(hk.Modifiers, hk.Key);
+            if (hk.IsSet) _settings.SoundHotkeys[s.Key] = new HotkeySetting(hk.Modifiers, hk.Key);
+            else _settings.SoundHotkeys.Remove(s.Key);
+
             label = label.Trim();
             s.CustomLabel = label;
             if (label.Length == 0) _settings.CustomLabels.Remove(s.Key);
             else _settings.CustomLabels[s.Key] = label;
+
             SaveSettings();
             RefreshView();
         }
@@ -823,6 +869,16 @@ namespace SoundPad_Visuals
                     var hk = new HotkeySetting(0, 0x60 + i);
                     if (!_hotkeys.Register(HkLegacyBase + i, hk, () => LegacyNumpad(n))) failed.Add(hk.ToString());
                 }
+            }
+
+            // Im Overlay festgelegte Sound-Tasten
+            int id = HkSoundBase;
+            foreach (var s in _sounds.Where(x => x.OverlayHotkeyKey > 0))
+            {
+                var key = s.Key;
+                var hk = new HotkeySetting(s.OverlayHotkeyModifiers, s.OverlayHotkeyKey);
+                if (!_hotkeys.Register(id++, hk, () => _ = PlayAsync(_sounds.FirstOrDefault(x => x.Key == key))))
+                    failed.Add($"{hk} ({s.Title})");
             }
 
             if (failed.Count > 0)
