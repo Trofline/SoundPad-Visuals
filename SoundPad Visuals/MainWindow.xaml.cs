@@ -53,7 +53,7 @@ namespace SoundPad_Visuals
             _reloadDebounce.Tick += async (_, _) => { _reloadDebounce.Stop(); await ReloadAsync(false); };
 
             // Wenn Soundpad läuft, alle paar Sekunden prüfen, ob sich die Liste geändert hat.
-            _liveTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(6) };
+            _liveTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
             _liveTimer.Tick += async (_, _) => await LivePollAsync();
 
             _saveDebounce = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(800) };
@@ -193,6 +193,16 @@ namespace SoundPad_Visuals
                 await ReloadAsync(false);
                 return;
             }
+            // Neue/geänderte Tasten direkt im Soundpad-Fenster?
+            if (IsVisible && SoundpadRemote.IsRunning)
+            {
+                var win = await Task.Run(() => SoundpadWindowReader.ReadHotkeys());
+                if (win != null && SoundLibrary.WindowSignature(win) != SoundLibrary.LastWindowSignature)
+                {
+                    await ReloadAsync(false);
+                    return;
+                }
+            }
             if (!_settings.UseLiveConnection) return;
 
             bool running = SoundpadRemote.IsRunning;
@@ -216,7 +226,7 @@ namespace SoundPad_Visuals
         }
 
         private static string Signature(IEnumerable<SoundEntry> list)
-            => string.Join("|", list.Select(s => $"{s.Index}:{s.Title}:{s.HotkeyModifiers}:{s.HotkeyKey}"));
+            => string.Join("|", list.Select(s => $"{s.Index}:{s.Title}"));
 
         private readonly List<FileSystemWatcher> _watchers = new();
 

@@ -111,6 +111,16 @@ namespace SoundPad_Visuals.Services
             // Tastenkürzel neuerer Soundpad-Versionen stehen in der Registry
             SoundpadHotkeyMap.Apply(result, SoundpadHotkeyMap.Parse(SoundpadRegistry.ReadSameHotkeys()));
 
+            // Am aktuellsten: was gerade im offenen Soundpad-Fenster in der Spalte "Hotkey" steht
+            if (SoundpadRemote.IsRunning)
+            {
+                bool diag = !_diagnosticsWritten;
+                _diagnosticsWritten = true;
+                var window = await Task.Run(() => SoundpadWindowReader.ReadHotkeys(diag));
+                ApplyWindowHotkeys(result, window);
+                LastWindowSignature = WindowSignature(window);
+            }
+
             ApplyStats(result, Path.Combine(Path.GetDirectoryName(path) ?? string.Empty, "stats.spl"));
 
             if (result.Count == 0)
@@ -123,6 +133,34 @@ namespace SoundPad_Visuals.Services
             }
 
             return new LoadResult { Sounds = result, IsLive = isLive, Source = isLive ? "Soundpad live" : "Soundpad-Liste" };
+        }
+
+        private static bool _diagnosticsWritten;
+
+        /// <summary>Stand des Soundpad-Fensters beim letzten Laden (zum Erkennen von Änderungen).</summary>
+        public static string LastWindowSignature { get; private set; } = string.Empty;
+
+        public static string WindowSignature(Dictionary<int, string>? map)
+            => map == null ? string.Empty : string.Join("|", map.OrderBy(k => k.Key).Select(k => $"{k.Key}={k.Value}"));
+
+        public static void ApplyWindowHotkeys(List<SoundEntry> sounds, Dictionary<int, string>? map)
+        {
+            if (map == null) return;
+            foreach (var s in sounds)
+            {
+                if (!map.TryGetValue(s.Index, out var text)) continue;
+                if (string.IsNullOrWhiteSpace(text))
+                {
+                    // In Soundpad entfernt
+                    s.HotkeyKey = 0;
+                    s.HotkeyModifiers = 0;
+                    s.LiveHotkeyText = string.Empty;
+                }
+                else
+                {
+                    s.LiveHotkeyText = text;
+                }
+            }
         }
 
         /// <summary>Überträgt Tastenkürzel und Kategorien aus der Datei auf die Live-Liste (Abgleich über Pfad, sonst Titel).</summary>
